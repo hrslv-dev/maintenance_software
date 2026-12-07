@@ -1,0 +1,65 @@
+// DER do CMMS gerado a partir da introspecção somente leitura do cmms_test (07/12/2026).
+// Regerar: dot -Tpng -Gdpi=150 docs/database/der-cmms.dot -o docs/database/der-cmms.png
+// Pé de galinha: ||  exatamente um | o|  zero ou um | o<  zero ou muitos
+digraph DER {
+  graph [rankdir=LR, splines=spline, nodesep=0.8, ranksep=1.3, fontname="DejaVu Sans", pad=0.4,
+         label=<<b>CMMS — Modelo Entidade-Relacionamento</b><br/><font point-size="10">Fonte: catálogo do cmms_test · || um · o| zero ou um · o&lt; zero ou muitos</font>>, labelloc=t, fontsize=16];
+  node [shape=plain, fontname="DejaVu Sans", fontsize=11];
+  edge [dir=both, color="#333333", fontname="DejaVu Sans", fontsize=10, penwidth=1.3];
+
+  technical_functions [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="4" bgcolor="#E3E7FA"><b>technical_functions</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td><td></td></tr>
+    <tr><td>name</td><td>varchar(50)</td><td>UK</td><td align="left">CHECK não vazio</td></tr>
+    <tr><td>active</td><td>boolean</td><td></td><td align="left">default true</td></tr></table>>];
+
+  technicians [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="4" bgcolor="#E3E7FA"><b>technicians</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td><td></td></tr>
+    <tr><td>name</td><td>varchar(100)</td><td></td><td></td></tr>
+    <tr><td port="fk">function_id</td><td>int</td><td>FK</td><td align="left">ON DELETE RESTRICT</td></tr></table>>];
+
+  operators [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="3" bgcolor="#E3E7FA"><b>operators</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td></tr>
+    <tr><td>name</td><td>varchar(100)</td><td></td></tr></table>>];
+
+  machines [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="3" bgcolor="#E3E7FA"><b>machines</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td></tr>
+    <tr><td>name</td><td>varchar(100)</td><td></td></tr></table>>];
+
+  subsets [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="3" bgcolor="#E3E7FA"><b>subsets</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td></tr>
+    <tr><td>name</td><td>varchar(100)</td><td></td></tr>
+    <tr><td port="fk">machine_id</td><td>int</td><td>FK</td></tr></table>>];
+
+  maintenance [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="4" bgcolor="#E3E7FA"><b>maintenance</b></td></tr>
+    <tr><td port="id">id</td><td>int</td><td>PK</td><td></td></tr>
+    <tr><td port="op">operator_id</td><td>int</td><td>FK</td><td align="left">nullable</td></tr>
+    <tr><td port="tec">technician_id</td><td>int</td><td>FK</td><td></td></tr>
+    <tr><td port="mac">machine_id</td><td>int</td><td>FK</td><td></td></tr>
+    <tr><td>service</td><td>varchar(20)</td><td></td><td align="left">CHECK 10 opções</td></tr>
+    <tr><td>type</td><td>varchar(20)</td><td></td><td align="left">Corretiva | Preventiva</td></tr>
+    <tr><td>problem</td><td>text</td><td></td><td align="left">obrigatório se Corretiva</td></tr>
+    <tr><td>description</td><td>text</td><td></td><td align="left">nullable</td></tr>
+    <tr><td>started_at</td><td>timestamptz</td><td></td><td></td></tr>
+    <tr><td>finished_at</td><td>timestamptz</td><td></td><td align="left">nullable, ≥ started_at</td></tr>
+    <tr><td>elapsed_time</td><td>interval</td><td></td><td align="left">GENERATED (finished − started)</td></tr></table>>];
+
+  subsets_maintenance [label=<<table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#5B6BBF">
+    <tr><td colspan="4" bgcolor="#FFF1D6"><b>subsets_maintenance</b> (associativa)</td></tr>
+    <tr><td>id</td><td>int</td><td>PK</td><td></td></tr>
+    <tr><td port="sub">subset_id</td><td>int</td><td>FK</td><td rowspan="2">UK (maintenance_id,<br/>subset_id)</td></tr>
+    <tr><td port="man">maintenance_id</td><td>int</td><td>FK</td></tr></table>>];
+
+  technical_functions:id -> technicians:fk        [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+  machines:id -> subsets:fk                       [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+  machines:id -> maintenance:mac                  [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+  technicians:id -> maintenance:tec               [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+  operators:id -> maintenance:op                  [arrowtail=teeodot, arrowhead=crowodot, label="0..1 : N"];
+  maintenance:id -> subsets_maintenance:man       [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+  subsets:id -> subsets_maintenance:sub           [arrowtail=teetee, arrowhead=crowodot, label="1 : N"];
+}
