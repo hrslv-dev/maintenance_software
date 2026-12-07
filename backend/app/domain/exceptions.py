@@ -1,4 +1,4 @@
-"""Erros de domínio levantados pelos Services.
+"""Erros de domínio levantados pelas regras (`app.domain`) e pelos Services.
 
 Todos herdam de ``DomainError``. Assim, a futura camada de API pode capturar
 uma única classe base e traduzir cada subclasse para uma resposta HTTP,

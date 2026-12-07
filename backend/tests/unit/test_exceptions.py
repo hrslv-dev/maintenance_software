@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services import exceptions as ex
+from app.domain import exceptions as ex
 
 
 def all_domain_errors(cls=ex.DomainError):

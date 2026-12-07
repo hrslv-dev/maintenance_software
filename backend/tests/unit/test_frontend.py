@@ -6,7 +6,7 @@ import re
 import pytest
 
 from app.main import FRONTEND, app
-from app.services.enums import MaintenanceType, ProblemCategory, ServiceCategory
+from app.domain.enums import MaintenanceType, ProblemCategory, ServiceCategory
 
 
 @pytest.fixture

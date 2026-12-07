@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.maintenance_schema import MaintenanceCreate
-from app.services.enums import MaintenanceType, ProblemCategory, ServiceCategory
+from app.domain.enums import MaintenanceType, ProblemCategory, ServiceCategory
 
 VALID = {
     "machine_id": 1,

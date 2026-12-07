@@ -26,13 +26,14 @@ class Engine_factory:
         )
         return url 
 
+    @staticmethod
     def create_db_engine():
-        """Retorna uma engine SQLAlchemy configurada com pool e log SQL.
+        """Retorna uma engine SQLAlchemy configurada com pool.
 
-        Define pool de cinco conexões, até dez conexões excedentes, verificação
-        de conexão antes do uso (`pool_pre_ping`) e emissão de SQL no console
-        (`echo=True`). A engine normalmente só conecta ao banco quando utilizada.
-        Este método não recebe `self`; chame-o pela classe.
+        Define pool de cinco conexões, até dez conexões excedentes e
+        verificação de conexão antes do uso (`pool_pre_ping`). O SQL não é
+        exibido no console (`echo=False`). A engine só conecta ao banco quando
+        utilizada.
         """
         url = Engine_factory.generate_url()
         engine = sq.create_engine(

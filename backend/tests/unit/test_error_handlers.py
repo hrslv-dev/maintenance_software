@@ -6,7 +6,7 @@ from pydantic import BaseModel, field_validator
 
 from app.api.error_handlers import register_error_handlers
 from app.schemas.maintenance_schema import MaintenanceCreate
-from app.services import exceptions as ex
+from app.domain import exceptions as ex
 
 OWN_MESSAGE = "mensagem do validador do projeto"
 

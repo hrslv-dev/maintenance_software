@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models import MaintenanceModel, SubsetMaintenanceModel, TechnicianModel
-from app.services.exceptions import (
+from app.domain.exceptions import (
     DomainError,
     DuplicateOperatorError,
     DuplicateSubsetLinkError,
@@ -24,11 +24,8 @@ from app.services.exceptions import (
     NotFoundError,
     SubsetMachineMismatchError,
 )
-from app.services.maintenance_service import (
-    CLOCK_TOLERANCE,
-    EARLIEST_START,
-    MaintenanceService,
-)
+from app.domain.maintenance_rules import CLOCK_TOLERANCE, EARLIEST_START
+from app.services.maintenance_service import MaintenanceService
 from app.services.operator_service import OperatorService
 from app.services.technician_service import TechnicianService
 from tests.integration.conftest import MISSING_ID

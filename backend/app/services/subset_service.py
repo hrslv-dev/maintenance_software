@@ -3,7 +3,7 @@ import sqlalchemy.orm as orm
 from app.models.subset_model import SubsetModel
 from app.repository.machine_repository import MachineRepository
 from app.repository.subset_repository import SubsetRepository
-from app.services.exceptions import NotFoundError
+from app.services._helpers import get_or_404
 
 
 class SubsetService:
@@ -13,10 +13,16 @@ class SubsetService:
     explicação em ``MachineService``.
     """
 
-    def __init__(self, session: orm.Session) -> None:
+    def __init__(
+        self,
+        session: orm.Session,
+        *,
+        subset_repository: SubsetRepository | None = None,
+        machine_repository: MachineRepository | None = None,
+    ) -> None:
         self.session = session
-        self.subset_repository = SubsetRepository(session)
-        self.machine_repository = MachineRepository(session)
+        self.subset_repository = subset_repository or SubsetRepository(session)
+        self.machine_repository = machine_repository or MachineRepository(session)
 
     def list_subsets_by_machine(self, machine_id: int) -> list[SubsetModel]:
         """Lista os subconjuntos da máquina em ordem alfabética.
@@ -30,6 +36,5 @@ class SubsetService:
         - máquina inexistente: levanta ``NotFoundError``;
         - máquina sem subconjuntos: devolve ``[]``.
         """
-        if self.machine_repository.search_by_id(machine_id) is None:
-            raise NotFoundError("machine", machine_id)
+        get_or_404(self.machine_repository, "machine", machine_id)
         return self.subset_repository.list_by_machine_id(machine_id)

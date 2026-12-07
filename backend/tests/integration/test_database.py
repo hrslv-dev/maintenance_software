@@ -14,7 +14,7 @@ from app.models import (
     TechnicalFunctionModel,
     TechnicianModel,
 )
-from app.services.enums import MaintenanceType, ServiceCategory
+from app.domain.enums import MaintenanceType, ServiceCategory
 from tests.integration.conftest import MISSING_ID
 
 START = datetime(2026, 11, 20, 22, 0, tzinfo=timezone(timedelta(hours=-3)))

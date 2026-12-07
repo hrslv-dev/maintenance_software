@@ -71,7 +71,8 @@ Responsabilidades:
 - **Service:** valida regras de negócio, coordena repositories, define casos de uso e o limite transacional.
 - **Schema:** valida/serializa dados de entrada e saída; não substitui Model nem Service.
 - **API:** traduz HTTP em chamadas de casos de uso e respostas; não deve conter SQL ou lógica de negócio complexa.
-- **Persistence/config:** configura engine, session factory, conexões e infraestrutura; evitar acoplamento indevido.
+- **Persistence/config:** configura engine, session factory, conexões e infraestrutura; evitar acoplamento indevido. A engine é criada na primeira `create_session()`, não na importação.
+- **Domain (`backend/app/domain/`, 07/12/2026):** vocabulário e regras puras, sem banco, ORM ou HTTP: `enums.py`, `exceptions.py`, `maintenance_rules.py` (período, serviço, tipo, problema, descrição, `EARLIEST_START`, `CLOCK_TOLERANCE`) e `person_name.py` (nome de operador). Schemas e Services dependem de `domain`; `domain` não depende de nenhuma outra camada.
 
 ### 3.3 Estrutura de diretórios relatada anteriormente
 
@@ -228,9 +229,9 @@ Observações:
 - **Fuso horário:** um horário enviado sem fuso é interpretado no fuso da **sessão** do banco (`'2026-11-17 08:00'` numa sessão UTC vira 05:00 em Brasília). Agrupar por dia (`started_at::date`) também depende do fuso da sessão: 22:30 de 17/11 em Brasília é dia 18 numa sessão UTC. Sempre enviar `datetime` com fuso e fixar o fuso em relatórios por dia (`SET TIME ZONE 'America/Sao_Paulo'` ou `started_at AT TIME ZONE 'America/Sao_Paulo'`).
 - O `CHECK` de `problem` recusa apenas `NULL`; uma corretiva com texto vazio (`''`) é aceita pelo banco.
 
-Regras de aplicação para `maintenance`, decididas pelo usuário em 17 de novembro de 2026 e implementadas em `backend/app/services/maintenance_service.py`:
+Regras de aplicação para `maintenance`, decididas pelo usuário em 17 de novembro de 2026 e implementadas em `backend/app/domain/maintenance_rules.py` (chamadas por `backend/app/services/maintenance_service.py`):
 
-- **`problem`:** limitado ao `Enum` `ProblemCategory` (`'Mecânico'`, `'Elétrico'`, `'Outro'`, em `backend/app/services/enums.py`). Em corretiva é obrigatório, e vazio ou só espaços é recusado. Em preventiva é opcional; se informado, também precisa ser do `Enum`. **O banco não foi alterado:** a coluna continua `TEXT` livre, e escritas fora do Service não passam por essa regra.
+- **`problem`:** limitado ao `Enum` `ProblemCategory` (`'Mecânico'`, `'Elétrico'`, `'Outro'`, em `backend/app/domain/enums.py`). Em corretiva é obrigatório, e vazio ou só espaços é recusado. Em preventiva é opcional; se informado, também precisa ser do `Enum`. **O banco não foi alterado:** a coluna continua `TEXT` livre, e escritas fora do Service não passam por essa regra.
 - **Período (23 de novembro de 2026):** o Service exige que `started_at` e `finished_at` sejam `datetime` **com fuso** e recusa fim anterior ao início (`InvalidMaintenancePeriodError`), antes de o `CHECK` do banco ser atingido. A decisão anterior, de aceitar horário invertido como passagem pela meia-noite, foi substituída com a migração para `started_at`/`finished_at`. O schema `MaintenanceCreate` aplica as mesmas regras na entrada (`AwareDatetime`).
 - **Só manutenção encerrada (24 de novembro de 2026):** não se registra mais manutenção em andamento. `finished_at` é obrigatório no `MaintenanceCreate` e no Service, que recusa `None` com `InvalidMaintenancePeriodError`. No `MaintenanceModel`, `finished_at` e `elapsed_time` são `NOT NULL`, mas `nullable=False` não valida em Python: enquanto o banco aceitar `NULL`, escritas fora do Service ainda podem gravá-lo. **O banco não foi alterado**, por decisão do usuário; o SQL pendente está em `docs/pendencia-alinhamento-banco.md`.
 - **Limites do período (25 de novembro de 2026):** o Service exige `started_at >= EARLIEST_START` (01/01/2000 00:00 UTC) e `finished_at <= agora + CLOCK_TOLERANCE` (5 minutos), ou levanta `InvalidMaintenancePeriodError`. Motivo: o PostgreSQL grava datas que o `datetime` do Python não lê de volta (ano 1 a.C., ano 10000), e uma única linha dessas quebrava a listagem. O schema recusa números e textos numéricos, que o Pydantic leria como timestamp Unix. **O banco não foi alterado:** escritas fora do Service não passam por esses limites.
@@ -284,11 +285,12 @@ As foreign keys simples aprovadas não impedem esse caso. Portanto:
 
 ### 5.3 Services, Schemas e API
 
+- Services orquestram: usam `unit_of_work(session)` (commit/rollback) e `get_or_404(repo, resource, id)` de `backend/app/services/_helpers.py`, chamam as regras de `app/domain` e aceitam repositories injetados por palavra-chave (padrão: criados sobre a mesma `session`). Não duplicar `try/commit/rollback` nem regras puras dentro dos Services.
 - Services devem coordenar casos de uso e aplicar validações como existência de técnico, máquina e operador, função técnica ativa e subconjuntos pertencentes à máquina da manutenção.
 - Pydantic deve validar entrada/saída, sem substituir restrições de banco.
 - API FastAPI, quando implementada, deve usar dependências para sessões/services e traduzir erros de domínio em respostas HTTP adequadas.
 - Evitar acoplar Models ORM diretamente a contratos HTTP sem decisão explícita.
-- **Formato de erro (25 de novembro de 2026):** todo erro da API tem `code` (identificador fixo, em inglês), `message` (português) e `details` (objeto, `{}` se vazio). `code` e `details` ficam nas exceções de `backend/app/services/exceptions.py`; o status HTTP, só em `backend/app/api/error_handlers.py`. Por decisão do usuário, registro inexistente responde 404 (`not_found`) também quando o id vem no corpo; URL inexistente usa `route_not_found`. Duplicidade responde 409; as demais violações, 422.
+- **Formato de erro (25 de novembro de 2026):** todo erro da API tem `code` (identificador fixo, em inglês), `message` (português) e `details` (objeto, `{}` se vazio). `code` e `details` ficam nas exceções de `backend/app/domain/exceptions.py`; o status HTTP, só em `backend/app/api/error_handlers.py`. Por decisão do usuário, registro inexistente responde 404 (`not_found`) também quando o id vem no corpo; URL inexistente usa `route_not_found`. Duplicidade responde 409; as demais violações, 422.
 - Não inventar endpoints, autenticação, permissões ou regras de status antes de definir requisitos.
 
 ## 6. Histórico do desenvolvimento e estado atual

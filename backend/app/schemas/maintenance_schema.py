@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.services.enums import MaintenanceType, ProblemCategory, ServiceCategory
+from app.domain.enums import MaintenanceType, ProblemCategory, ServiceCategory
 
 # Começo de "2026-09-14T11:30:00-03:00": data ISO, separador e hora. O resto
 # (data existente, fuso) é conferido pelo ``AwareDatetime``.

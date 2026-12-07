@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.schemas.error_schema import ErrorResponse
-from app.services.exceptions import (
+from app.domain.exceptions import (
     DomainError,
     DuplicateOperatorError,
     DuplicateSubsetLinkError,
