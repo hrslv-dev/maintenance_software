@@ -19,6 +19,7 @@ from app.domain.exceptions import (
     InvalidMaintenancePeriodError,
     InvalidMaintenanceTypeError,
     InvalidOperatorNameError,
+    InvalidTechnicianNameError,
     InvalidProblemError,
     InvalidServiceError,
     NotFoundError,
@@ -222,8 +223,21 @@ def test_change_function_rules(session, data, technician, function, error):
     assert session.get(TechnicianModel, data.technician).function_id == data.function
 
 
-@pytest.mark.xfail(reason="Revisão de 25/11/2026: TechnicianService não valida o nome",
-                   raises=pytest.fail.Exception)
 def test_technician_blank_name_is_rejected(session, data):
     with pytest.raises(DomainError):
         TechnicianService(session).create_technician("   ", data.function)
+
+
+def test_technician_name_is_normalized(session, data):
+    technician = TechnicianService(session).create_technician("  Maria   Lima ", data.function)
+    session.expire_all()
+    assert session.get(TechnicianModel, technician.id).name == "Maria Lima"
+
+
+@pytest.mark.parametrize("name", ["Maria", "Maria 2", "Maria -", None, "M " + "a" * 100])
+def test_invalid_technician_name_leaves_database_unchanged(session, data, table_counts, name):
+    before = table_counts()
+    with pytest.raises(InvalidTechnicianNameError) as info:
+        TechnicianService(session).create_technician(name, data.function)
+    assert info.value.code == "invalid_technician_name"
+    assert table_counts() == before

@@ -72,7 +72,7 @@ Responsabilidades:
 - **Schema:** valida/serializa dados de entrada e saída; não substitui Model nem Service.
 - **API:** traduz HTTP em chamadas de casos de uso e respostas; não deve conter SQL ou lógica de negócio complexa.
 - **Persistence/config:** configura engine, session factory, conexões e infraestrutura; evitar acoplamento indevido. A engine é criada na primeira `create_session()`, não na importação.
-- **Domain (`backend/app/domain/`, 07/12/2026):** vocabulário e regras puras, sem banco, ORM ou HTTP: `enums.py`, `exceptions.py`, `maintenance_rules.py` (período, serviço, tipo, problema, descrição, `EARLIEST_START`, `CLOCK_TOLERANCE`) e `person_name.py` (nome de operador). Schemas e Services dependem de `domain`; `domain` não depende de nenhuma outra camada.
+- **Domain (`backend/app/domain/`, 07/12/2026):** vocabulário e regras puras, sem banco, ORM ou HTTP: `enums.py`, `exceptions.py`, `maintenance_rules.py` (período, serviço, tipo, problema, descrição, `EARLIEST_START`, `CLOCK_TOLERANCE`) e `person_name.py` (nome de operador e de técnico). Schemas e Services dependem de `domain`; `domain` não depende de nenhuma outra camada.
 
 ### 3.3 Estrutura de diretórios relatada anteriormente
 

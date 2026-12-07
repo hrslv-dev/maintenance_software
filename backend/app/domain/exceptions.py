@@ -135,6 +135,12 @@ class InvalidOperatorNameError(DomainError):
     code = "invalid_operator_name"
 
 
+class InvalidTechnicianNameError(DomainError):
+    """O nome do técnico não atende às regras de cadastro."""
+
+    code = "invalid_technician_name"
+
+
 class DuplicateOperatorError(DomainError):
     """Já existe um operador com o mesmo nome.
 

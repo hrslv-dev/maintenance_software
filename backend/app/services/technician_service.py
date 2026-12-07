@@ -1,6 +1,7 @@
 import sqlalchemy.orm as orm
 
-from app.domain.exceptions import InactiveFunctionError
+from app.domain.exceptions import InactiveFunctionError, InvalidTechnicianNameError
+from app.domain.person_name import normalize_person_name
 from app.models.technical_function_model import TechnicalFunctionModel
 from app.models.technician_model import TechnicianModel
 from app.repository.technical_function_repository import TechnicalFunctionRepository
@@ -34,11 +35,21 @@ class TechnicianService:
         self.function_repository = function_repository or TechnicalFunctionRepository(session)
 
     def create_technician(self, name: str, function_id: int) -> TechnicianModel:
-        """Cadastra um técnico em uma função existente e ativa."""
+        """Cadastra um técnico em uma função existente e ativa.
+
+        O nome segue a mesma regra do operador (``app.domain.person_name``):
+        é normalizado (espaços) e precisa ter nome e sobrenome, só letras,
+        espaços, hífen e apóstrofo, até 100 caracteres. Se violar a regra,
+        levanta ``InvalidTechnicianNameError``. Não há checagem de nome
+        duplicado para técnicos.
+        """
         with unit_of_work(self.session):
+            normalized = normalize_person_name(
+                name, subject="técnico", error=InvalidTechnicianNameError
+            )
             function = self._get_active_function(function_id)
             technician = self.technician_repository.add(
-                TechnicianModel(name=name, function_id=function.id)
+                TechnicianModel(name=normalized, function_id=function.id)
             )
         return technician
 
