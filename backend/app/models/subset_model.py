@@ -22,6 +22,10 @@ class SubsetModel(Base):
     machine_id: orm.Mapped[int] = orm.mapped_column(
         sq.ForeignKey("machines.id", name="fk_subsets_machines"), nullable=False
     )
+    # ``server_default`` espelha o ``DEFAULT true`` do banco.
+    active: orm.Mapped[bool] = orm.mapped_column(
+        sq.Boolean, nullable=False, server_default=sq.true()
+    )
 
     machine: orm.Mapped[MachineModel] = orm.relationship(back_populates="subsets")
 

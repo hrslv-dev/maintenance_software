@@ -8,7 +8,7 @@ locate a name").
 
 Importar todos os models aqui resolve isso de forma central: o Python executa
 este ``__init__`` antes de qualquer ``from app.models.<modulo> import ...``,
-portanto as sete classes sempre estão registradas, não importa qual delas foi
+portanto as oito classes sempre estão registradas, não importa qual delas foi
 importada primeiro.
 """
 
@@ -19,6 +19,7 @@ from app.models.subset_maintenance_model import SubsetMaintenanceModel
 from app.models.subset_model import SubsetModel
 from app.models.technical_function_model import TechnicalFunctionModel
 from app.models.technician_model import TechnicianModel
+from app.models.user_model import UserModel
 
 __all__ = [
     "MachineModel",
@@ -28,4 +29,5 @@ __all__ = [
     "SubsetModel",
     "TechnicalFunctionModel",
     "TechnicianModel",
+    "UserModel",
 ]

@@ -18,6 +18,11 @@ class MachineModel(Base):
     __tablename__ = "machines"
 
     name: orm.Mapped[str] = orm.mapped_column(sq.String(100), nullable=False)
+    # ``server_default`` espelha o ``DEFAULT true`` do banco (mesmo padrão de
+    # ``TechnicalFunctionModel``).
+    active: orm.Mapped[bool] = orm.mapped_column(
+        sq.Boolean, nullable=False, server_default=sq.true()
+    )
 
     # ``passive_deletes="all"``: ao excluir a máquina, o ORM NÃO tenta alterar
     # as linhas filhas; emite só o DELETE e deixa a foreign key do banco

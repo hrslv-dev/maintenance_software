@@ -5,7 +5,7 @@ import sqlalchemy.orm as orm
 class Base(orm.DeclarativeBase):
     """Base declarativa compartilhada por todos os models do CMMS.
 
-    As sete tabelas do banco têm a mesma chave primária
+    As oito tabelas do banco têm a mesma chave primária
     (``id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY``). Por ser comum a
     todas, a coluna é declarada uma única vez aqui; o SQLAlchemy cria uma cópia
     dela para a tabela de cada model que herda de ``Base``.

@@ -1,5 +1,6 @@
 -- Também usado pela suíte pytest (backend/tests/conftest.py).
--- Passo 2: cria as sete tabelas, idênticas às do banco cmms em 25/11/2026.
+-- Passo 2: cria as oito tabelas. As sete primeiras são as do banco cmms em
+-- 25/11/2026, com "active" em machines e subsets e a tabela users (09/12/2026).
 -- Conecte-se ao banco "cmms_test". Em qualquer outro banco, a trava abaixo
 -- interrompe a execução. Tudo roda em uma transação: se algo falhar, nada fica.
 
@@ -14,8 +15,9 @@ END
 $$;
 
 CREATE TABLE public.machines (
-    id   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(100) NOT NULL
+    id     INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name   VARCHAR(100) NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE public.operators (
@@ -43,8 +45,24 @@ CREATE TABLE public.subsets (
     id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name       VARCHAR(100) NOT NULL,
     machine_id INTEGER NOT NULL,
+    active     BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT fk_subsets_machines FOREIGN KEY (machine_id)
         REFERENCES public.machines (id)
+);
+
+CREATE TABLE public.users (
+    id                   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name                 VARCHAR(100) NOT NULL,
+    email                VARCHAR(255) NOT NULL,
+    password_hash        TEXT NOT NULL,
+    role                 VARCHAR(20) NOT NULL,
+    active               BOOLEAN NOT NULL DEFAULT TRUE,
+    must_change_password BOOLEAN NOT NULL DEFAULT TRUE,
+    last_login_at        TIMESTAMPTZ,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT ck_users_name CHECK (length(btrim(name)) > 0),
+    CONSTRAINT ck_users_role CHECK (role IN ('owner', 'manager')),
+    CONSTRAINT uq_users_email UNIQUE (email)
 );
 
 -- finished_at e elapsed_time aceitam NULL, como no cmms hoje
