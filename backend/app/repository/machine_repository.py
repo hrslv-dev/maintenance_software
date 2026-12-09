@@ -18,3 +18,12 @@ class MachineRepository(GenericRepository[MachineModel]):
         """
         stmt = sq.select(MachineModel).order_by(MachineModel.name, MachineModel.id)
         return list(self.session.scalars(stmt).all())
+
+    def list_by_active(self, active: bool) -> list[MachineModel]:
+        """Lista as máquinas com ``active`` igual ao informado, em ordem alfabética."""
+        stmt = (
+            sq.select(MachineModel)
+            .where(MachineModel.active.is_(active))
+            .order_by(MachineModel.name, MachineModel.id)
+        )
+        return list(self.session.scalars(stmt).all())

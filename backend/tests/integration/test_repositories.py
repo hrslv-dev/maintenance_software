@@ -1,10 +1,20 @@
 """Repositories: consultas e operações de persistência, sem regras de negócio."""
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
-from app.models import MachineModel, MaintenanceModel, OperatorModel, SubsetMaintenanceModel
+from sqlalchemy.exc import IntegrityError
+
+from app.models import (
+    MachineModel,
+    MaintenanceModel,
+    OperatorModel,
+    SubsetMaintenanceModel,
+    SubsetModel,
+    UserModel,
+)
 from app.repository.machine_repository import MachineRepository
 from app.repository.maintenance_repository import MaintenanceRepository
 from app.repository.operator_repository import OperatorRepository
@@ -12,6 +22,7 @@ from app.repository.subset_maintenance_repository import SubsetMaintenanceReposi
 from app.repository.subset_repository import SubsetRepository
 from app.repository.technical_function_repository import TechnicalFunctionRepository
 from app.repository.technician_repository import TechnicianRepository
+from app.repository.user_repository import UserRepository
 from tests.integration.conftest import MISSING_ID
 
 START = datetime(2026, 11, 20, 8, tzinfo=timezone(timedelta(hours=-3)))
@@ -158,3 +169,102 @@ def test_search_link_by_pair(session, data, two_maintenances):
     link = repository.search_by_pair(first, data.subsets[1])
     assert (link.maintenance_id, link.subset_id) == (first, data.subsets[1])
     assert repository.search_by_pair(second, data.subsets[1]) is None
+
+
+# ----------------------------------------------------- filtros por active
+
+
+def test_machines_by_active(session, data):
+    repository = MachineRepository(session)
+    inactive = repository.add(MachineModel(name="Parada", active=False))
+    assert [m.id for m in repository.list_by_active(False)] == [inactive.id]
+    assert [m.name for m in repository.list_by_active(True)] == [
+        "Área Externa", "Máquina 2", "Nova Bloc",
+    ]
+
+
+def test_subsets_by_active(session, data):
+    repository = SubsetRepository(session)
+    inactive = repository.add(SubsetModel(name="Antigo", machine_id=data.machine, active=False))
+    assert [s.id for s in repository.list_by_active(False)] == [inactive.id]
+    assert repository.list_by_active(True) and inactive.id not in [
+        s.id for s in repository.list_by_active(True)
+    ]
+
+
+def test_subsets_by_machine_with_active_filter(session, data):
+    repository = SubsetRepository(session)
+    inactive = repository.add(SubsetModel(name="Aaa", machine_id=data.machine, active=False))
+    assert [s.id for s in repository.list_by_machine_id(data.machine)] == [
+        inactive.id, *data.subsets,
+    ]
+    assert [s.id for s in repository.list_by_machine_id(data.machine, active=False)] == [
+        inactive.id,
+    ]
+    assert [s.id for s in repository.list_by_machine_id(data.machine, active=True)] == data.subsets
+
+
+# ------------------------------------------------------------ UserRepository
+
+
+@pytest.fixture
+def users(session):
+    """Dois usuários: um owner ativo e um manager inativo."""
+    repository = UserRepository(session)
+    owner = repository.add(UserModel(name="Bruno", email="bruno@x.com",
+                                     password_hash="h1", role="owner"))
+    manager = repository.add(UserModel(name="Ana", email="ana@x.com",
+                                       password_hash="h2", role="manager", active=False))
+    return SimpleNamespace(owner=owner.id, manager=manager.id)
+
+
+def test_user_search_by_email(session, users):
+    repository = UserRepository(session)
+    assert repository.search_by_email("ana@x.com").id == users.manager
+    assert repository.search_by_email("ANA@x.com") is None  # comparação exata
+    assert repository.search_by_email("nao@x.com") is None
+
+
+def test_user_lists_by_active_and_role(session, users):
+    repository = UserRepository(session)
+    assert [u.id for u in repository.list_by_active(True)] == [users.owner]
+    assert [u.id for u in repository.list_by_active(False)] == [users.manager]
+    assert [u.id for u in repository.list_by_role("manager")] == [users.manager]
+    assert [u.id for u in repository.list_by_role("owner")] == [users.owner]
+
+
+def test_user_mark_login_and_set_active(session, users):
+    repository = UserRepository(session)
+    when = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    assert repository.mark_login(users.owner, when).last_login_at == when
+    assert repository.set_active(users.owner, False).active is False
+    assert repository.set_active(users.manager, True).active is True
+
+
+def test_user_set_password_hash_clears_must_change_password(session, users):
+    repository = UserRepository(session)
+    updated = repository.set_password_hash(users.owner, "novo-hash")
+    assert (updated.password_hash, updated.must_change_password) == ("novo-hash", False)
+
+
+@pytest.mark.parametrize("call", [
+    lambda r: r.mark_login(MISSING_ID, datetime(2026, 1, 1, tzinfo=timezone.utc)),
+    lambda r: r.set_active(MISSING_ID, False),
+    lambda r: r.set_password_hash(MISSING_ID, "x"),
+])
+def test_user_updates_on_missing_id_return_none(session, call):
+    assert call(UserRepository(session)) is None
+
+
+def test_user_email_must_be_unique(session, users):
+    with pytest.raises(IntegrityError):
+        with session.begin_nested():
+            UserRepository(session).add(UserModel(name="Outro", email="bruno@x.com",
+                                                  password_hash="h", role="owner"))
+
+
+def test_user_role_check_refuses_unknown_role(session):
+    with pytest.raises(IntegrityError):
+        with session.begin_nested():
+            UserRepository(session).add(UserModel(name="X", email="x@x.com",
+                                                  password_hash="h", role="admin"))

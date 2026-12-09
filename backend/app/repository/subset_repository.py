@@ -10,16 +10,30 @@ class SubsetRepository(GenericRepository[SubsetModel]):
     def __init__(self, session: orm.Session) -> None:
         super().__init__(session, SubsetModel)
 
-    def list_by_machine_id(self, machine_id: int) -> list[SubsetModel]:
+    def list_by_machine_id(
+        self, machine_id: int, active: bool | None = None
+    ) -> list[SubsetModel]:
         """Lista os subconjuntos da máquina informada, em ordem alfabética.
 
-        O ``id`` desempata nomes iguais. Uma máquina inexistente e uma máquina
-        sem subconjuntos devolvem a mesma lista vazia; quem precisa distinguir
-        os dois casos (o Service) verifica a máquina antes.
+        Com ``active`` informado, filtra por esse valor; com ``None``, devolve
+        todos. O ``id`` desempata nomes iguais. Uma máquina inexistente e uma
+        máquina sem subconjuntos devolvem a mesma lista vazia; quem precisa
+        distinguir os dois casos (o Service) verifica a máquina antes.
         """
         stmt = (
             sq.select(SubsetModel)
             .where(SubsetModel.machine_id == machine_id)
+            .order_by(SubsetModel.name, SubsetModel.id)
+        )
+        if active is not None:
+            stmt = stmt.where(SubsetModel.active.is_(active))
+        return list(self.session.scalars(stmt).all())
+
+    def list_by_active(self, active: bool) -> list[SubsetModel]:
+        """Lista os subconjuntos com ``active`` igual ao informado, em ordem alfabética."""
+        stmt = (
+            sq.select(SubsetModel)
+            .where(SubsetModel.active.is_(active))
             .order_by(SubsetModel.name, SubsetModel.id)
         )
         return list(self.session.scalars(stmt).all())
