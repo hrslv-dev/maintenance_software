@@ -2,7 +2,7 @@
 // a tela só reage aos erros (code/message). Mesma linguagem visual da tela de registro.
 // Todo texto vindo da API entra por textContent (nunca innerHTML).
 
-import { ApiError, authApi, NetworkError } from "./api.js";
+import { ApiError, authApi, managerApi, NetworkError } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
 const main = $("main");
@@ -238,7 +238,6 @@ function renderChangePassword(user) {
 
 const SOON = [
   ["i-chart", "Indicadores", false],
-  ["i-user", "Técnicos", false],
   ["i-box", "Máquinas e subconjuntos", false],
   ["i-shield", "Usuários", true],
 ];
@@ -257,6 +256,7 @@ function renderPanel(user, notice) {
       el("p", { class: "muted", text: "Este é o início da área do gestor." }),
       el("div", { class: "quick" },
         el("a", { class: "btn btn-primary", href: "/" }, icon("i-tool"), el("span", { class: "label", text: "Registrar manutenção" })),
+        el("a", { class: "btn btn-secondary", href: "#tecnicos" }, icon("i-user"), el("span", { class: "label", text: "Técnicos e funções" })),
       ),
       el("h2", { class: "section-title", text: "Próximas etapas" }),
       el("ul", { class: "soon" }, ...soon.map(([name, label]) =>
@@ -264,6 +264,241 @@ function renderPanel(user, notice) {
     ),
   );
   $("panel-title").focus();
+}
+
+const FILTERS = [["all", "Todos"], ["active", "Ativos"], ["inactive", "Inativos"]];
+
+/** Técnicos e funções técnicas numa só tela. A API valida tudo; aqui só se exibe. */
+async function renderTechnicians(user, notice) {
+  setActions(logoutButton());
+  const state = { technicians: [], functions: [], query: "", status: "all", functionId: "all" };
+  const feedback = el("div", { id: "tec-feedback", "aria-live": "polite" },
+    notice ? message("ok", notice) : null);
+
+  const search = el("input", {
+    id: "tec-search", class: "input", type: "search", placeholder: "Buscar por nome",
+    "aria-label": "Buscar técnico por nome",
+    oninput: () => { state.query = search.value.trim().toLowerCase(); drawTable(); },
+  });
+  const statusSelect = el("select", {
+    id: "tec-status", class: "input", "aria-label": "Mostrar técnicos",
+    onchange: () => { state.status = statusSelect.value; drawTable(); },
+  }, ...FILTERS.map(([value, label]) => el("option", { value, text: label })));
+  const functionFilter = el("select", {
+    id: "tec-function", class: "input", "aria-label": "Filtrar técnicos por função",
+    onchange: () => { state.functionId = functionFilter.value; drawTable(); },
+  }, el("option", { value: "all", text: "Todas as funções" }));
+  const tableBody = el("tbody", {});
+  const tableEmpty = el("p", { class: "muted", role: "status" });
+  const table = el("table", { class: "data-table" },
+    el("thead", {}, el("tr", {}, ...["Nome", "Função", "Manutenções", "Situação", "Ações"]
+      .map((heading) => el("th", { scope: "col", text: heading })))),
+    tableBody);
+
+  const newName = el("input", {
+    id: "tec-new-name", class: "input", required: true, maxlength: 100, autocomplete: "off",
+    placeholder: "Nome e sobrenome", "aria-describedby": "tec-new-hint",
+  });
+  const newFunction = el("select", { id: "tec-new-function", class: "input", "aria-label": "Função do novo técnico" });
+  const createButton = el("button", { class: "btn btn-primary", type: "submit" },
+    icon("i-plus"), el("span", { class: "label", text: "Cadastrar técnico" }));
+
+  const fnName = el("input", {
+    id: "fn-new-name", class: "input", required: true, maxlength: 50, autocomplete: "off",
+    placeholder: "Nome da função", "aria-label": "Nome da nova função",
+  });
+  const fnButton = el("button", { class: "btn btn-secondary", type: "submit" },
+    icon("i-plus"), el("span", { class: "label", text: "Adicionar função" }));
+  const fnList = el("ul", { class: "fn-list", "aria-label": "Funções técnicas" });
+
+  const dialog = el("dialog", { id: "tec-edit", class: "dialog", "aria-labelledby": "tec-edit-title" });
+
+  const activeFunctions = () => state.functions.filter((f) => f.active);
+
+  function fillFunctionSelect(select, selectedId) {
+    const options = activeFunctions().map((f) => el("option", { value: String(f.id), text: f.name }));
+    select.replaceChildren(...(options.length
+      ? options
+      : [el("option", { value: "", text: "Nenhuma função ativa" })]));
+    if (selectedId !== undefined) select.value = String(selectedId);
+    select.disabled = options.length === 0;
+  }
+
+  function drawTable() {
+    const rows = state.technicians.filter((t) =>
+      (state.status === "all" || (state.status === "active") === t.active) &&
+      (state.functionId === "all" || String(t.function_id) === state.functionId) &&
+      (!state.query || t.name.toLowerCase().includes(state.query)));
+    tableBody.replaceChildren(...rows.map((t) => el("tr", { "data-id": t.id },
+      el("th", { scope: "row", text: t.name }),
+      el("td", { text: t.function_name }),
+      el("td", { text: String(t.maintenance_count) }),
+      el("td", {}, el("span", { class: `tag ${t.active ? "tag-ok" : "tag-off"}`, text: t.active ? "Ativo" : "Inativo" })),
+      el("td", { class: "row-actions" },
+        el("button", { class: "btn btn-ghost", type: "button", onclick: () => openEdit(t) },
+          icon("i-tool"), el("span", { text: "Editar" })),
+        el("button", { class: "btn btn-ghost", type: "button", onclick: () => toggleTechnician(t) },
+          icon(t.active ? "i-eye-off" : "i-check"),
+          el("span", { text: t.active ? "Desativar" : "Ativar" })),
+      ),
+    )));
+    const empty = state.technicians.length === 0
+      ? "Nenhum técnico cadastrado ainda."
+      : rows.length === 0 ? "Nenhum técnico encontrado com esses filtros." : "";
+    tableEmpty.textContent = empty;
+    table.hidden = rows.length === 0;
+  }
+
+  function drawFunctions() {
+    fnList.replaceChildren(...state.functions.map((f) => el("li", {},
+      el("span", { text: f.name }),
+      el("span", { class: `tag ${f.active ? "tag-ok" : "tag-off"}`, text: f.active ? "Ativa" : "Inativa" }),
+      el("button", { class: "btn btn-ghost", type: "button", onclick: () => toggleFunction(f) },
+        icon(f.active ? "i-eye-off" : "i-check"),
+        el("span", { text: f.active ? "Desativar" : "Ativar" })),
+    )));
+  }
+
+  async function reload() {
+    [state.technicians, state.functions] = await Promise.all([
+      managerApi.listTechnicians(), managerApi.listFunctions(),
+    ]);
+    const previous = newFunction.value;
+    fillFunctionSelect(newFunction, previous || undefined);
+    // Filtro lista todas as funções, inclusive as inativas: técnicos podem estar nelas.
+    const chosen = functionFilter.value || "all";
+    functionFilter.replaceChildren(
+      el("option", { value: "all", text: "Todas as funções" }),
+      ...state.functions.map((f) => el("option", { value: String(f.id), text: f.active ? f.name : `${f.name} (inativa)` })),
+    );
+    functionFilter.value = [...functionFilter.options].some((o) => o.value === chosen) ? chosen : "all";
+    state.functionId = functionFilter.value;
+    drawTable();
+    drawFunctions();
+  }
+
+  async function run(action, okText) {
+    feedback.replaceChildren();
+    try {
+      await action();
+      await reload();
+      if (okText) feedback.append(message("ok", okText));
+    } catch (error) {
+      feedback.append(message("error", describeError(error)));
+    }
+  }
+
+  function toggleTechnician(t) {
+    const okText = t.active
+      ? "Técnico desativado. Ele deixa de aparecer nos registros novos."
+      : "Técnico ativado de novo.";
+    return run(() => managerApi.setTechnicianActive(t.id, !t.active), okText);
+  }
+
+  function toggleFunction(f) {
+    const okText = f.active
+      ? "Função desativada. Ela não pode ser usada em técnicos novos."
+      : "Função ativada de novo.";
+    return run(() => managerApi.setFunctionActive(f.id, !f.active), okText);
+  }
+
+  function openEdit(t) {
+    const name = el("input", { id: "tec-edit-name", class: "input", required: true, maxlength: 100, value: t.name });
+    const fn = el("select", { id: "tec-edit-function", class: "input", "aria-label": "Função" });
+    // Mantém a função atual mesmo se estiver inativa; a API só exige ativa ao trocar.
+    const options = state.functions
+      .filter((f) => f.active || f.id === t.function_id)
+      .map((f) => el("option", { value: String(f.id), text: f.active ? f.name : `${f.name} (inativa)` }));
+    fn.replaceChildren(...options);
+    fn.value = String(t.function_id);
+    const errorBox = el("div", { "aria-live": "polite" });
+    const save = el("button", { class: "btn btn-primary", type: "submit" },
+      icon("i-save"), el("span", { class: "label", text: "Salvar" }));
+    const form = el("form", {
+      class: "auth-form",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        errorBox.replaceChildren();
+        try {
+          await managerApi.updateTechnician(t.id, { name: name.value.trim(), function_id: Number(fn.value) });
+          dialog.close();
+          await run(() => Promise.resolve(), "Técnico atualizado.");
+        } catch (error) {
+          errorBox.append(message("error", describeError(error)));
+        }
+      },
+    },
+      el("div", { class: "field" }, el("label", { for: "tec-edit-name", text: "Nome" }), name),
+      el("div", { class: "field" }, el("label", { for: "tec-edit-function", text: "Função" }), fn),
+      errorBox,
+      el("div", { class: "dialog-actions" },
+        el("button", { class: "btn btn-secondary", type: "button", onclick: () => dialog.close() }, el("span", { text: "Cancelar" })),
+        save),
+    );
+    dialog.replaceChildren(el("h2", { id: "tec-edit-title", text: "Editar técnico" }), form);
+    dialog.showModal();
+    name.focus();
+  }
+
+  const createForm = el("form", {
+    class: "inline-form", "aria-label": "Cadastrar técnico",
+    onsubmit: (event) => {
+      event.preventDefault();
+      busy(createButton, "Cadastrando…", () => run(async () => {
+        await managerApi.createTechnician({ name: newName.value.trim(), function_id: Number(newFunction.value) });
+        newName.value = "";
+      }, "Técnico cadastrado."))();
+    },
+  },
+    el("div", { class: "field" }, el("label", { for: "tec-new-name", text: "Nome" }), newName),
+    el("div", { class: "field" }, el("label", { for: "tec-new-function", text: "Função" }), newFunction),
+    el("p", { id: "tec-new-hint", class: "hint", text: "Nome único: não diferencia maiúsculas nem espaços." }),
+    createButton);
+
+  const fnForm = el("form", {
+    class: "inline-form", "aria-label": "Adicionar função técnica",
+    onsubmit: (event) => {
+      event.preventDefault();
+      busy(fnButton, "Adicionando…", () => run(async () => {
+        await managerApi.createFunction(fnName.value.trim());
+        fnName.value = "";
+      }, "Função adicionada."))();
+    },
+  },
+    el("div", { class: "field" }, el("label", { for: "fn-new-name", text: "Nova função" }), fnName),
+    fnButton);
+
+  main.replaceChildren(
+    el("section", { class: "page-head" },
+      el("a", { class: "btn btn-link back", href: "#painel" }, icon("i-arrow-left"), "Voltar ao início"),
+      el("h1", { id: "tec-title", tabindex: "-1", text: "Técnicos e funções" }),
+    ),
+    feedback,
+    el("div", { class: "grid-2" },
+      el("section", { class: "card", "aria-labelledby": "tec-list-title" },
+        el("h2", { id: "tec-list-title", class: "section-title", text: "Técnicos" }),
+        el("div", { class: "toolbar" }, search, functionFilter, statusSelect),
+        table,
+        tableEmpty,
+        el("h3", { class: "section-title small", text: "Novo técnico" }),
+        createForm,
+      ),
+      el("section", { class: "card", "aria-labelledby": "fn-title" },
+        el("h2", { id: "fn-title", class: "section-title", text: "Funções técnicas" }),
+        el("p", { class: "muted", text: "Funções não são excluídas. Desativar apenas tira a função das escolhas." }),
+        fnList,
+        fnForm,
+      ),
+    ),
+    dialog,
+  );
+
+  try {
+    await reload();
+  } catch (error) {
+    feedback.append(message("error", describeError(error)));
+  }
+  $("tec-title").focus();
 }
 
 function renderLoadError(error) {
@@ -326,12 +561,13 @@ async function render(name, notice = pendingNotice) {
   if (currentUser.must_change_password && name !== "trocar-senha") return routeTo("trocar-senha");
   if (!currentUser.must_change_password && name === "trocar-senha") return routeTo("painel");
   if (name === "trocar-senha") return renderChangePassword(currentUser);
+  if (name === "tecnicos") return renderTechnicians(currentUser, notice);
   return renderPanel(currentUser, notice);
 }
 
 function currentRoute() {
   const name = location.hash.slice(1);
-  return ["login", "trocar-senha", "painel"].includes(name) ? name : "painel";
+  return ["login", "trocar-senha", "painel", "tecnicos"].includes(name) ? name : "painel";
 }
 
 window.addEventListener("hashchange", () => {

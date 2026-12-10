@@ -107,3 +107,16 @@ export const authApi = {
   changePassword: (currentPassword, newPassword) =>
     request("POST", "/auth/password", { current_password: currentPassword, new_password: newPassword }),
 };
+
+/** Cadastros da área do gestor (técnicos e funções). Exigem sessão e troca de senha. */
+export const managerApi = {
+  listFunctions: () => request("GET", "/manager/technical-functions"),
+  createFunction: (name) => request("POST", "/manager/technical-functions", { name }),
+  setFunctionActive: (id, active) =>
+    request("PUT", `/manager/technical-functions/${encodeURIComponent(id)}/active`, { active }),
+  listTechnicians: () => request("GET", "/manager/technicians"),
+  createTechnician: (body) => request("POST", "/manager/technicians", body),
+  updateTechnician: (id, body) => request("PATCH", `/manager/technicians/${encodeURIComponent(id)}`, body),
+  setTechnicianActive: (id, active) =>
+    request("PUT", `/manager/technicians/${encodeURIComponent(id)}/active`, { active }),
+};

@@ -26,3 +26,21 @@ class TechnicalFunctionRepository(GenericRepository[TechnicalFunctionModel]):
             TechnicalFunctionModel.active.is_(True)
         )
         return list(self.session.scalars(stmt).all())
+
+    def search_by_name_ignore_case(
+        self, name: str, exclude_id: int | None = None
+    ) -> TechnicalFunctionModel | None:
+        """Busca função pelo nome, sem diferenciar maiúsculas (inativas incluídas)."""
+        stmt = sq.select(TechnicalFunctionModel).where(
+            sq.func.lower(TechnicalFunctionModel.name) == sq.func.lower(name)
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(TechnicalFunctionModel.id != exclude_id)
+        return self.session.scalars(stmt.order_by(TechnicalFunctionModel.id).limit(1)).first()
+
+    def list_ordered_by_name(self) -> list[TechnicalFunctionModel]:
+        """Lista todas as funções (ativas e inativas) em ordem alfabética."""
+        stmt = sq.select(TechnicalFunctionModel).order_by(
+            TechnicalFunctionModel.name, TechnicalFunctionModel.id
+        )
+        return list(self.session.scalars(stmt).all())

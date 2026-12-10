@@ -38,6 +38,7 @@ CREATE TABLE public.technicians (
     id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        VARCHAR(100) NOT NULL,
     function_id INTEGER NOT NULL,
+    active      BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT fk_technical_function FOREIGN KEY (function_id)
         REFERENCES public.technical_functions (id) ON DELETE RESTRICT
 );

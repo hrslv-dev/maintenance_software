@@ -15,5 +15,5 @@ router = APIRouter(prefix="/technicians", tags=["Técnicos"])
 def list_technicians(
     service: Annotated[TechnicianService, Depends(get_technician_service)],
 ):
-    """Lista os técnicos em ordem alfabética."""
-    return service.list_technicians()
+    """Lista os técnicos ativos em ordem alfabética (Tela 1)."""
+    return service.list_active_technicians()

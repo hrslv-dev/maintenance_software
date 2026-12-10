@@ -12,14 +12,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.error_handlers import register_error_handlers
-from app.api.routes import auth, machines, maintenances, operators, technicians
+from app.api.routes import auth, machines, manager, maintenances, operators, technicians
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 app = FastAPI(title="CMMS API")
 register_error_handlers(app)
 
-for module in (auth, machines, technicians, operators, maintenances):
+for module in (auth, machines, technicians, operators, maintenances, manager):
     app.include_router(module.router)
 
 

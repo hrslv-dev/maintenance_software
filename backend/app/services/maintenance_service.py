@@ -5,7 +5,11 @@ import sqlalchemy.orm as orm
 
 from app.domain import maintenance_rules as rules
 from app.domain.enums import MaintenanceType, ProblemCategory, ServiceCategory
-from app.domain.exceptions import DuplicateSubsetLinkError, SubsetMachineMismatchError
+from app.domain.exceptions import (
+    DuplicateSubsetLinkError,
+    InactiveItemError,
+    SubsetMachineMismatchError,
+)
 from app.models.maintenance_model import MaintenanceModel
 from app.models.subset_maintenance_model import SubsetMaintenanceModel
 from app.repository.machine_repository import MachineRepository
@@ -84,7 +88,9 @@ class MaintenanceService:
             rules.validate_period(started_at, finished_at)
             rules.validate_description(description)
             get_or_404(self.machine_repository, "machine", machine_id)
-            get_or_404(self.technician_repository, "technician", technician_id)
+            technician = get_or_404(self.technician_repository, "technician", technician_id)
+            if not technician.active:
+                raise InactiveItemError("technician", technician.id, technician.name)
             if operator_id is not None:
                 get_or_404(self.operator_repository, "operator", operator_id)
 

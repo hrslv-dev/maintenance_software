@@ -39,6 +39,13 @@ class MaintenanceRepository(GenericRepository[MaintenanceModel]):
         )
         return list(self.session.scalars(stmt).all())
 
+    def count_by_technician(self) -> dict[int, int]:
+        """Conta manutenções por técnico em uma consulta (GROUP BY no banco)."""
+        stmt = sq.select(MaintenanceModel.technician_id, sq.func.count()).group_by(
+            MaintenanceModel.technician_id
+        )
+        return {technician_id: total for technician_id, total in self.session.execute(stmt).all()}
+
     def list_by_operator(self, operator_id: int) -> list[MaintenanceModel]:
         """Lista as manutenções associadas ao operador informado."""
         stmt = sq.select(MaintenanceModel).where(

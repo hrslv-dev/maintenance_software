@@ -28,8 +28,12 @@ class TechnicianModel(Base):
         nullable=False,
     )
 
-    # ``function`` agora é o objeto da função técnica (antes era uma string).
-    # O nome fica em ``technician.function.name``.
+    # Desativar em vez de excluir. ``server_default`` espelha o ``DEFAULT true``
+    # do banco (script docs/sql/06-ativo-tecnicos-testes.sql).
+    active: orm.Mapped[bool] = orm.mapped_column(
+        sq.Boolean, nullable=False, server_default=sq.true()
+    )
+
     function: orm.Mapped[TechnicalFunctionModel] = orm.relationship(
         back_populates="technicians"
     )

@@ -196,9 +196,9 @@ def test_technician_requires_existing_active_function(session, data, table_count
     assert service.create_technician("Maria Lima", data.function).function_id == data.function
     before = table_counts()
     with pytest.raises(NotFoundError):
-        service.create_technician("Maria Lima", MISSING_ID)
+        service.create_technician("Pedro Costa", MISSING_ID)
     with pytest.raises(InactiveFunctionError):
-        service.create_technician("Maria Lima", data.inactive_function)
+        service.create_technician("Pedro Costa", data.inactive_function)
     assert table_counts() == before
 
 

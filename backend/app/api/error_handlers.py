@@ -17,7 +17,9 @@ from app.schemas.error_schema import ErrorResponse
 from app.domain.exceptions import (
     DomainError,
     DuplicateEmailError,
+    DuplicateFunctionError,
     DuplicateOperatorError,
+    DuplicateTechnicianError,
     DuplicateSubsetLinkError,
     ForbiddenError,
     InactiveUserError,
@@ -37,6 +39,8 @@ _DOMAIN_STATUS: dict[type[DomainError], int] = {
     NotFoundError: 404,
     DuplicateOperatorError: 409,
     DuplicateSubsetLinkError: 409,
+    DuplicateTechnicianError: 409,
+    DuplicateFunctionError: 409,
     DuplicateEmailError: 409,
     OwnerAlreadyExistsError: 409,
     InvalidCredentialsError: 401,

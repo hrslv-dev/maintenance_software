@@ -235,3 +235,52 @@ class ProtectedOwnerError(DomainError):
     """A conta do administrador principal não pode ser desativada nem redefinida."""
 
     code = "protected_owner"
+
+
+class DuplicateTechnicianError(DomainError):
+    """Já existe um técnico com o mesmo nome (sem diferenciar maiúsculas)."""
+
+    code = "duplicate_technician"
+
+    def __init__(self, existing_id: int, existing_name: str) -> None:
+        self.existing_id = existing_id
+        self.existing_name = existing_name
+        super().__init__(
+            f"Já existe o técnico '{existing_name}' (id {existing_id}).",
+            {"existing_id": existing_id, "existing_name": existing_name},
+        )
+
+
+class DuplicateFunctionError(DomainError):
+    """Já existe uma função técnica com o mesmo nome (sem diferenciar maiúsculas)."""
+
+    code = "duplicate_function"
+
+    def __init__(self, existing_id: int, existing_name: str) -> None:
+        self.existing_id = existing_id
+        self.existing_name = existing_name
+        super().__init__(
+            f"Já existe a função '{existing_name}' (id {existing_id}).",
+            {"existing_id": existing_id, "existing_name": existing_name},
+        )
+
+
+class InvalidFunctionNameError(DomainError):
+    """O nome da função técnica está vazio ou passa de 50 caracteres."""
+
+    code = "invalid_function_name"
+
+
+class InactiveItemError(DomainError):
+    """Item desativado não pode ser usado em um registro novo."""
+
+    code = "inactive_item"
+
+    def __init__(self, resource: str, entity_id: int, entity_name: str) -> None:
+        self.resource = resource
+        self.entity_id = entity_id
+        label = _RESOURCE_LABELS[resource]
+        super().__init__(
+            f"{label} '{entity_name}' (id {entity_id}) está inativo(a) e não pode ser usado(a) em registros.",
+            {"resource": resource, "id": entity_id},
+        )

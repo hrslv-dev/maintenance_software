@@ -14,6 +14,7 @@ from app.services.machine_service import MachineService
 from app.services.maintenance_service import MaintenanceService
 from app.services.operator_service import OperatorService
 from app.services.subset_service import SubsetService
+from app.services.technical_function_service import TechnicalFunctionService
 from app.services.technician_service import TechnicianService
 
 
@@ -43,6 +44,10 @@ def get_subset_service(session: SessionDep) -> SubsetService:
 
 def get_technician_service(session: SessionDep) -> TechnicianService:
     return TechnicianService(session)
+
+
+def get_technical_function_service(session: SessionDep) -> TechnicalFunctionService:
+    return TechnicalFunctionService(session)
 
 
 def get_operator_service(session: SessionDep) -> OperatorService:
