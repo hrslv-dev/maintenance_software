@@ -17,6 +17,20 @@ from app.infrastructure.conf.session import create_session
 from app.services.user_service import UserService
 
 
+def create(name: str, email: str, password: str | None) -> tuple[str, str | None]:
+    """Grava o owner e devolve (e-mail, senha temporária ou None).
+
+    Os valores são lidos ANTES de fechar a sessão: o commit expira os objetos,
+    e um objeto expirado sem sessão aberta lança DetachedInstanceError.
+    """
+    session = create_session()
+    try:
+        user, temporary = UserService(session).create_owner(name, email, password)
+        return user.email, temporary
+    finally:
+        session.close()
+
+
 def main() -> int:
     name = input("Nome completo: ")
     email = input("E-mail: ")
@@ -25,16 +39,13 @@ def main() -> int:
         print("As senhas não conferem. Nada foi gravado.", file=sys.stderr)
         return 1
 
-    session = create_session()
     try:
-        user, temporary = UserService(session).create_owner(name, email, password or None)
+        saved_email, temporary = create(name, email, password or None)
     except DomainError as error:
         print(f"Não foi possível criar: {error}", file=sys.stderr)
         return 1
-    finally:
-        session.close()
 
-    print(f"Administrador principal criado: {user.email}")
+    print(f"Administrador principal criado: {saved_email}")
     if temporary:
         print(f"Senha temporária (mostrada uma vez): {temporary}")
         print("Ela será trocada no primeiro acesso.")

@@ -32,11 +32,28 @@ let saved = false;
 
 // ------------------------------------------------------------ utilidades
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Ícone do conjunto definido em index.html (SVG sprite). Decorativo: sem leitura de tela. */
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", `#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+const KIND_ICON = { error: "i-alert", warn: "i-alert", ok: "i-check", info: "i-info" };
+
 /** Caixa de mensagem. Texto sempre por textContent: nada vindo da API vira HTML. */
 function message(kind, text, action) {
   const box = document.createElement("div");
   box.className = `message message-${kind}`;
   box.setAttribute("role", kind === "error" ? "alert" : "status");
+  box.append(icon(KIND_ICON[kind] ?? "i-info"));
   const span = document.createElement("span");
   span.textContent = text;
   box.append(span);
@@ -64,26 +81,28 @@ function describeError(error) {
   return error.message || "Algo deu errado. Tente de novo.";
 }
 
-/** Executa uma ação uma vez só: toques repetidos enquanto ela roda são ignorados. */
+/** Executa uma ação uma vez só: toques repetidos enquanto ela roda são ignorados.
+ *  Troca só o rótulo (``.label``, se existir), para preservar o ícone do botão. */
 function once(button, busyLabel, action) {
   return async (...args) => {
     if (button.disabled) return;
-    const label = button.textContent;
+    const target = button.querySelector(".label") ?? button;
+    const label = target.textContent;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
-    button.textContent = busyLabel;
+    target.textContent = busyLabel;
     try {
       await action(...args);
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
-      button.textContent = label;
+      target.textContent = label;
     }
   };
 }
 
 /** Opção nativa (rádio ou caixa de seleção) com aparência de botão. */
-function choice({ type, name, value, label, checked, onChange, withCheck }) {
+function choice({ type, name, value, label, checked, onChange, withCheck, icon: iconName }) {
   const wrapper = document.createElement("label");
   wrapper.className = "choice";
   const input = document.createElement("input");
@@ -100,6 +119,7 @@ function choice({ type, name, value, label, checked, onChange, withCheck }) {
     check.textContent = "✓";
     span.append(check);
   }
+  if (iconName) span.append(icon(iconName));
   span.append(label);
   wrapper.append(input, span);
   return wrapper;
@@ -201,9 +221,11 @@ function setupClockChecks() {
 
 // ------------------------------------------------- tipo, problema, serviço
 
+const TYPE_ICON = { Corretiva: "i-alert", Preventiva: "i-calendar" };
+
 function renderTypes() {
   $("types").replaceChildren(...MAINTENANCE_TYPES.map((type) => choice({
-    type: "radio", name: "maintenance_type", value: type, label: type,
+    type: "radio", name: "maintenance_type", value: type, label: type, icon: TYPE_ICON[type],
     checked: state.maintenanceType === type,
     onChange: (input) => {
       state.maintenanceType = input.value;
@@ -451,6 +473,11 @@ function renderPeriod() {
 }
 
 function setupPeriod() {
+  // Sem datas futuras no seletor (o servidor também confere com o próprio relógio).
+  const today = localParts(serverNow()).date;
+  $("start-date").max = today;
+  $("end-date").max = today;
+
   const fields = {
     "start-date": "startDate", "start-time": "startTime",
     "end-date": "endDate", "end-time": "endTime",
@@ -474,7 +501,22 @@ function setupPeriod() {
 
 // --------------------------------------------------------------- resumo
 
+/** Quantos campos obrigatórios já foram preenchidos (a corretiva exige o problema). */
+function renderProgress() {
+  const corrective = state.maintenanceType === "Corretiva";
+  const required = [
+    state.maintenanceType, state.machineId, state.technicianId,
+    state.startDate && state.startTime, state.endDate && state.endTime, state.service,
+    ...(corrective ? [state.problem] : []),
+  ];
+  const done = required.filter(Boolean).length;
+  $("progress").max = required.length;
+  $("progress").value = done;
+  $("progress-text").textContent = `${done} de ${required.length} campos obrigatórios preenchidos`;
+}
+
 function renderSummary() {
+  renderProgress();
   const subsets = [...state.subsetIds].map((id) => names.subsets.get(id)).filter(Boolean);
   const { start, end, warnings } = currentPeriod();
   const minutes = warnings.endBeforeStart ? null : durationMinutes(start, end);
@@ -631,6 +673,16 @@ function start() {
   setupPeriod();
   setupSave();
   $("form").addEventListener("submit", (event) => event.preventDefault());
+  // Atalho: Ctrl+Enter (ou Cmd+Enter) salva o registro, mesmo com o foco em um campo.
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      $("save").click();
+    }
+  });
+  $("clear-form").addEventListener("click", () => {
+    if (window.confirm("Limpar o formulário? O técnico escolhido será mantido.")) resetForm();
+  });
   $("technician").addEventListener("change", (event) => {
     state.technicianId = event.target.value;
     changed("technician_id");

@@ -8,6 +8,24 @@
   <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 3 2 8 12 13 22 8 12 3"/><polyline points="2 13 12 18 22 13"/><polyline points="2 18 12 23 22 18"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M1 21c0-4 4-6 8-6s8 2 8 6M19 8v6M16 11h6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9A6 6 0 0 1 17.5 2.3z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
   <a class="skip-link" href="#form">Ir para o formulário</a>
 
   <header class="topbar">
@@ -21,9 +39,9 @@
     <nav aria-label="Principal">
       <a href="/" class="nav-item" aria-current="page">Manutenção</a>
     </nav>
-    <a href="/gestor" class="btn btn-secondary" id="login-link">Entrar</a>
+    <a href="/gestor" class="btn btn-secondary" id="login-link"><svg class="icon" aria-hidden="true"><use href="#i-login"/></svg>Entrar</a>
     <button type="button" class="btn btn-ghost" id="theme-toggle" aria-pressed="false">
-      <span id="theme-label">Modo escuro</span>
+      <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span id="theme-label">Modo escuro</span>
     </button>
   </header>
 
@@ -31,9 +49,21 @@
 
   <main class="page" id="main">
     <div class="page-head">
-      <h1>Registrar manutenção</h1>
-      <p class="muted">Preencha depois de concluir o serviço.
-        Campos com <span class="req" aria-hidden="true">*</span> são obrigatórios.</p>
+      <div>
+        <h1>Registrar manutenção</h1>
+        <p class="muted">Preencha depois de concluir o serviço.
+          Campos com <span class="req" aria-hidden="true">*</span> são obrigatórios.</p>
+      </div>
+      <details class="help">
+        <summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Como registrar</summary>
+        <ol>
+          <li>Escolha o tipo, a máquina e, se quiser, os subconjuntos envolvidos.</li>
+          <li>Informe quem executou o serviço e os horários de início e fim.</li>
+          <li>Marque o serviço realizado e, se precisar, descreva o que foi feito.</li>
+          <li>Confira o resumo ao lado e clique em <strong>Salvar manutenção</strong>.</li>
+        </ol>
+        <p class="muted">Atalho: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> salva o registro. Ao registrar outra manutenção, o técnico continua selecionado.</p>
+      </details>
     </div>
 
     <div class="layout">
@@ -41,20 +71,20 @@
         <div id="form-error" class="form-error" tabindex="-1" aria-live="assertive"></div>
 
         <fieldset class="card" id="section-maintenance_type" tabindex="-1">
-          <legend class="card-title">Tipo de manutenção <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Tipo de manutenção <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
           <div class="choices choices-lg" id="types"></div>
           <div class="field-error" id="error-maintenance_type" aria-live="polite"></div>
         </fieldset>
 
         <fieldset class="card" id="section-machine_id" tabindex="-1">
-          <legend class="card-title">Máquina <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>Máquina <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
           <div class="choices choices-lg" id="machines"></div>
           <div class="status" id="machines-status" role="status"></div>
           <div class="field-error" id="error-machine_id" aria-live="polite"></div>
         </fieldset>
 
         <fieldset class="card" id="section-subset_ids" tabindex="-1">
-          <legend class="card-title">Subconjuntos</legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Subconjuntos</legend>
           <p class="hint" id="subsets-hint">Opcional. Selecione um ou mais.</p>
           <div class="choices" id="subsets"></div>
           <div class="status" id="subsets-status" role="status"></div>
@@ -62,14 +92,14 @@
         </fieldset>
 
         <fieldset class="card" id="section-problem" tabindex="-1" hidden>
-          <legend class="card-title">Problema <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório em manutenção corretiva)</span></legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Problema <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório em manutenção corretiva)</span></legend>
           <p class="hint">Que tipo de falha motivou a manutenção corretiva?</p>
           <div class="choices" id="problems"></div>
           <div class="field-error" id="error-problem" aria-live="polite"></div>
         </fieldset>
 
         <fieldset class="card" id="section-people">
-          <legend class="card-title">Quem</legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Quem</legend>
           <div class="row">
             <div class="field" id="section-technician_id" tabindex="-1">
               <label for="technician">Técnico <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
@@ -90,7 +120,7 @@
           </div>
 
           <button type="button" class="btn btn-link" id="new-operator-open" aria-expanded="false" aria-controls="new-operator">
-            + Novo operador
+            <svg class="icon" aria-hidden="true"><use href="#i-user-plus"/></svg>Novo operador
           </button>
           <div class="new-operator" id="new-operator" hidden>
             <div class="field">
@@ -99,7 +129,7 @@
                      maxlength="100" aria-describedby="new-operator-message">
             </div>
             <div class="actions">
-              <button type="button" class="btn btn-secondary" id="new-operator-add">Adicionar</button>
+              <button type="button" class="btn btn-secondary" id="new-operator-add"><span class="label">Adicionar</span></button>
               <button type="button" class="btn btn-link" id="new-operator-cancel">Cancelar</button>
             </div>
             <div id="new-operator-message" class="inline-message" aria-live="polite"></div>
@@ -108,7 +138,7 @@
         </fieldset>
 
         <fieldset class="card" id="section-period" tabindex="-1">
-          <legend class="card-title">Horários <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Horários <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
           <div class="row">
             <div class="field-group" role="group" aria-labelledby="start-label">
               <span class="group-label" id="start-label">Início</span>
@@ -126,26 +156,26 @@
                 <input id="end-date" class="input input-date" type="date">
                 <label class="sr-only" for="end-time">Hora de fim</label>
                 <input id="end-time" class="input input-time" type="time" step="60">
-                <button type="button" class="btn btn-secondary" id="end-now">Agora</button>
+                <button type="button" class="btn btn-secondary" id="end-now"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Agora</button>
               </div>
             </div>
           </div>
           <div id="period-messages" aria-live="polite"></div>
           <div class="field-error" id="error-period" aria-live="polite"></div>
           <div class="elapsed">
-            <span class="muted">Tempo decorrido</span>
+            <span class="muted">Duração</span>
             <strong id="elapsed">—</strong>
           </div>
         </fieldset>
 
         <fieldset class="card" id="section-service" tabindex="-1">
-          <legend class="card-title">Serviço realizado <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
+          <legend class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg>Serviço realizado <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></legend>
           <div class="choices" id="services"></div>
           <div class="field-error" id="error-service" aria-live="polite"></div>
 
           <div id="section-description" tabindex="-1">
             <button type="button" class="btn btn-link" id="description-open" aria-expanded="false" aria-controls="description-area">
-              + Adicionar descrição
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Adicionar descrição
             </button>
             <div class="field description" id="description-area" hidden>
               <label for="description">Descrição <span class="muted">(opcional)</span></label>
@@ -159,10 +189,15 @@
 
       <aside class="summary card" aria-labelledby="summary-title">
         <h2 id="summary-title">Resumo</h2>
+        <div class="progress-block">
+          <p class="muted" id="progress-text" aria-live="polite">0 de 6 campos obrigatórios preenchidos</p>
+          <progress id="progress" max="6" value="0" aria-labelledby="progress-text"></progress>
+        </div>
         <dl id="summary"></dl>
         <div id="missing" aria-live="polite"></div>
         <div id="save-result" aria-live="polite"></div>
-        <button type="button" class="btn btn-primary" id="save">Salvar manutenção</button>
+        <button type="button" class="btn btn-primary" id="save"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="label">Salvar manutenção</span></button>
+        <button type="button" class="btn btn-link clear" id="clear-form"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg>Limpar formulário</button>
       </aside>
     </div>
   </main>
