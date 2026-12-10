@@ -119,4 +119,20 @@ export const managerApi = {
   updateTechnician: (id, body) => request("PATCH", `/manager/technicians/${encodeURIComponent(id)}`, body),
   setTechnicianActive: (id, active) =>
     request("PUT", `/manager/technicians/${encodeURIComponent(id)}/active`, { active }),
+  listMachines: () => request("GET", "/manager/machines"),
+  createMachine: (name) => request("POST", "/manager/machines", { name }),
+  updateMachine: (id, name) => request("PATCH", `/manager/machines/${encodeURIComponent(id)}`, { name }),
+  setMachineActive: (id, active) =>
+    request("PUT", `/manager/machines/${encodeURIComponent(id)}/active`, { active }),
+  listUsers: () => request("GET", "/manager/users"),
+  createManager: (name, email) => request("POST", "/manager/users", { name, email }),
+  resetUserPassword: (id) => request("POST", `/manager/users/${encodeURIComponent(id)}/reset-password`),
+  setUserActive: (id, active) => request("PUT", `/manager/users/${encodeURIComponent(id)}/active`, { active }),
+  listManagerSubsets: (machineId) =>
+    request("GET", `/manager/machines/${encodeURIComponent(machineId)}/subsets`),
+  createSubset: (machineId, name) =>
+    request("POST", `/manager/machines/${encodeURIComponent(machineId)}/subsets`, { name }),
+  updateSubset: (id, name) => request("PATCH", `/manager/subsets/${encodeURIComponent(id)}`, { name }),
+  setSubsetActive: (id, active) =>
+    request("PUT", `/manager/subsets/${encodeURIComponent(id)}/active`, { active }),
 };

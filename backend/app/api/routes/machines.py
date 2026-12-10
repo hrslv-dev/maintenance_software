@@ -16,8 +16,8 @@ router = APIRouter(prefix="/machines", tags=["Máquinas"])
 
 @router.get("", response_model=list[MachineRead])
 def list_machines(service: Annotated[MachineService, Depends(get_machine_service)]):
-    """Lista as máquinas em ordem alfabética."""
-    return service.list_machines()
+    """Lista as máquinas ativas em ordem alfabética (Tela 1)."""
+    return service.list_active_machines()
 
 
 @router.get(
@@ -28,5 +28,5 @@ def list_machines(service: Annotated[MachineService, Depends(get_machine_service
 def list_subsets(
     machine_id: int, service: Annotated[SubsetService, Depends(get_subset_service)]
 ):
-    """Lista os subconjuntos da máquina em ordem alfabética."""
+    """Lista os subconjuntos ativos da máquina; máquina inativa devolve lista vazia."""
     return service.list_subsets_by_machine(machine_id)

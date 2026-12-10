@@ -31,6 +31,7 @@ _RESOURCE_LABELS = {
     "subset": "Subconjunto",
     "maintenance": "Manutenção",
     "technical_function": "Função técnica",
+    "user": "Usuário",
 }
 
 
@@ -283,4 +284,44 @@ class InactiveItemError(DomainError):
         super().__init__(
             f"{label} '{entity_name}' (id {entity_id}) está inativo(a) e não pode ser usado(a) em registros.",
             {"resource": resource, "id": entity_id},
+        )
+
+
+class InvalidMachineNameError(DomainError):
+    """Nome de máquina vazio ou longo demais."""
+
+    code = "invalid_machine_name"
+
+
+class DuplicateMachineError(DomainError):
+    """Já existe máquina com o mesmo nome (sem diferenciar maiúsculas)."""
+
+    code = "duplicate_machine"
+
+    def __init__(self, existing_id: int, existing_name: str) -> None:
+        self.existing_id = existing_id
+        self.existing_name = existing_name
+        super().__init__(
+            f"Já existe a máquina '{existing_name}' (id {existing_id}).",
+            {"existing_id": existing_id, "existing_name": existing_name},
+        )
+
+
+class InvalidSubsetNameError(DomainError):
+    """Nome de subconjunto vazio ou longo demais."""
+
+    code = "invalid_subset_name"
+
+
+class DuplicateSubsetError(DomainError):
+    """Já existe subconjunto com o mesmo nome na mesma máquina."""
+
+    code = "duplicate_subset"
+
+    def __init__(self, existing_id: int, existing_name: str) -> None:
+        self.existing_id = existing_id
+        self.existing_name = existing_name
+        super().__init__(
+            f"Já existe o subconjunto '{existing_name}' (id {existing_id}) nesta máquina.",
+            {"existing_id": existing_id, "existing_name": existing_name},
         )

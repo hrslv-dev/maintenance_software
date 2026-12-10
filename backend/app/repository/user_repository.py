@@ -18,6 +18,11 @@ class UserRepository(GenericRepository[UserModel]):
     def __init__(self, session: orm.Session) -> None:
         super().__init__(session, UserModel)
 
+    def list_ordered_by_name(self) -> list[UserModel]:
+        """Todas as contas em ordem alfabética (``id`` desempata nomes iguais)."""
+        stmt = sq.select(UserModel).order_by(UserModel.name, UserModel.id)
+        return list(self.session.scalars(stmt).all())
+
     def search_by_email(self, email: str) -> UserModel | None:
         """Busca o usuário pelo e-mail exato ou retorna ``None``.
 

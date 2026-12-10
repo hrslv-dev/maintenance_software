@@ -50,3 +50,27 @@ class SubsetRepository(GenericRepository[SubsetModel]):
             .where(SubsetMaintenanceModel.maintenance_id == maintenance_id)
         )
         return list(self.session.scalars(stmt).all())
+
+    def search_by_name_ignore_case(
+        self, machine_id: int, name: str, exclude_id: int | None = None
+    ) -> SubsetModel | None:
+        """Busca subconjunto pelo nome dentro da máquina, sem diferenciar maiúsculas.
+
+        Inativos incluídos. Nomes iguais em máquinas diferentes não conflitam.
+        """
+        stmt = sq.select(SubsetModel).where(
+            SubsetModel.machine_id == machine_id,
+            sq.func.lower(SubsetModel.name) == sq.func.lower(name),
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(SubsetModel.id != exclude_id)
+        return self.session.scalars(stmt.order_by(SubsetModel.id).limit(1)).first()
+
+    def count_active_by_machine(self) -> dict[int, int]:
+        """Quantos subconjuntos ativos cada máquina tem (uma consulta, GROUP BY)."""
+        stmt = (
+            sq.select(SubsetModel.machine_id, sq.func.count())
+            .where(SubsetModel.active.is_(True))
+            .group_by(SubsetModel.machine_id)
+        )
+        return {machine_id: total for machine_id, total in self.session.execute(stmt).all()}

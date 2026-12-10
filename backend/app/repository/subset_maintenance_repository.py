@@ -29,3 +29,10 @@ class SubsetMaintenanceRepository(GenericRepository[SubsetMaintenanceModel]):
             SubsetMaintenanceModel.subset_id == subset_id,
         )
         return self.session.scalars(stmt).one_or_none()
+
+    def count_by_subset(self) -> dict[int, int]:
+        """Conta manutenções por subconjunto em uma consulta (GROUP BY no banco)."""
+        stmt = sq.select(SubsetMaintenanceModel.subset_id, sq.func.count()).group_by(
+            SubsetMaintenanceModel.subset_id
+        )
+        return {subset_id: total for subset_id, total in self.session.execute(stmt).all()}

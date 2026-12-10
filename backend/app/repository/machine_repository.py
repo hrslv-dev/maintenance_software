@@ -27,3 +27,14 @@ class MachineRepository(GenericRepository[MachineModel]):
             .order_by(MachineModel.name, MachineModel.id)
         )
         return list(self.session.scalars(stmt).all())
+
+    def search_by_name_ignore_case(
+        self, name: str, exclude_id: int | None = None
+    ) -> MachineModel | None:
+        """Busca máquina pelo nome, sem diferenciar maiúsculas (inativas incluídas)."""
+        stmt = sq.select(MachineModel).where(
+            sq.func.lower(MachineModel.name) == sq.func.lower(name)
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(MachineModel.id != exclude_id)
+        return self.session.scalars(stmt.order_by(MachineModel.id).limit(1)).first()

@@ -699,3 +699,16 @@ function start() {
 }
 
 start();
+
+/* Quando a tela foi aberta pelo painel do gestor, "Entrar" vira "Voltar" para o painel. */
+if (new URLSearchParams(location.search).get("origem") === "gestor") {
+  const link = $("login-link");
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#i-arrow-left");
+  svg.append(use);
+  link.href = "/gestor#painel";
+  link.replaceChildren(svg, "Voltar");
+}

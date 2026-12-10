@@ -15,6 +15,7 @@ from app.services.maintenance_service import MaintenanceService
 from app.services.operator_service import OperatorService
 from app.services.subset_service import SubsetService
 from app.services.technical_function_service import TechnicalFunctionService
+from app.services.user_service import UserService
 from app.services.technician_service import TechnicianService
 
 
@@ -56,6 +57,10 @@ def get_operator_service(session: SessionDep) -> OperatorService:
 
 def get_maintenance_service(session: SessionDep) -> MaintenanceService:
     return MaintenanceService(session)
+
+
+def get_user_service(session: SessionDep) -> UserService:
+    return UserService(session)
 
 
 def get_auth_service(session: SessionDep) -> AuthService:

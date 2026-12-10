@@ -7,6 +7,7 @@ import { ApiError, authApi, managerApi, NetworkError } from "./api.js";
 const $ = (id) => document.getElementById(id);
 const main = $("main");
 const actions = $("topbar-actions");
+const center = $("topbar-center");
 const banners = $("banners");
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -114,6 +115,7 @@ function logoutButton() {
 }
 
 function setActions(...nodes) {
+  center.replaceChildren();
   actions.replaceChildren(...nodes);
 }
 
@@ -238,25 +240,29 @@ function renderChangePassword(user) {
 
 const SOON = [
   ["i-chart", "Indicadores", false],
-  ["i-box", "Máquinas e subconjuntos", false],
-  ["i-shield", "Usuários", true],
 ];
 
 function renderPanel(user, notice) {
-  setActions(
-    el("span", { class: "tag", text: user.role === "owner" ? "Administrador principal" : "Gestor" }),
-    el("span", { class: "muted", text: user.name }),
-    logoutButton(),
+  setActions(logoutButton());
+  center.replaceChildren(
+    el("div", { class: "who" },
+      el("span", { class: "who-name", text: user.name }),
+      el("span", { class: "tag", text: user.role === "owner" ? "Administrador principal" : "Gestor" }),
+    ),
   );
-  const soon = SOON.filter(([, , ownerOnly]) => !ownerOnly || user.role === "owner");
+  const soon = SOON;
   main.replaceChildren(
     el("section", { class: "card auth-page wide", "aria-labelledby": "panel-title" },
       notice ? message("ok", notice) : null,
       el("h1", { id: "panel-title", tabindex: "-1", text: `Olá, ${user.name}` }),
       el("p", { class: "muted", text: "Este é o início da área do gestor." }),
       el("div", { class: "quick" },
-        el("a", { class: "btn btn-primary", href: "/" }, icon("i-tool"), el("span", { class: "label", text: "Registrar manutenção" })),
+        el("a", { class: "btn btn-primary", href: "/?origem=gestor" }, icon("i-tool"), el("span", { class: "label", text: "Registrar manutenção" })),
         el("a", { class: "btn btn-secondary", href: "#tecnicos" }, icon("i-user"), el("span", { class: "label", text: "Técnicos e funções" })),
+        el("a", { class: "btn btn-secondary", href: "#maquinas" }, icon("i-box"), el("span", { class: "label", text: "Máquinas e subconjuntos" })),
+        user.role === "owner"
+          ? el("a", { class: "btn btn-secondary", href: "#usuarios" }, icon("i-shield"), el("span", { class: "label", text: "Usuários" }))
+          : null,
       ),
       el("h2", { class: "section-title", text: "Próximas etapas" }),
       el("ul", { class: "soon" }, ...soon.map(([name, label]) =>
@@ -290,10 +296,10 @@ async function renderTechnicians(user, notice) {
   }, el("option", { value: "all", text: "Todas as funções" }));
   const tableBody = el("tbody", {});
   const tableEmpty = el("p", { class: "muted", role: "status" });
-  const table = el("table", { class: "data-table" },
+  const table = el("div", { class: "table-wrap" }, el("table", { class: "data-table" },
     el("thead", {}, el("tr", {}, ...["Nome", "Função", "Manutenções", "Situação", "Ações"]
       .map((heading) => el("th", { scope: "col", text: heading })))),
-    tableBody);
+    tableBody));
 
   const newName = el("input", {
     id: "tec-new-name", class: "input", required: true, maxlength: 100, autocomplete: "off",
@@ -501,6 +507,351 @@ async function renderTechnicians(user, notice) {
   $("tec-title").focus();
 }
 
+/** Máquinas (lista mestre) e subconjuntos da máquina selecionada (detalhe). */
+async function renderMachines(user, notice) {
+  setActions(logoutButton());
+  const state = { machines: [], selectedId: null, subsets: [], query: "", status: "all" };
+  const feedback = el("div", { id: "maq-feedback", "aria-live": "polite" },
+    notice ? message("ok", notice) : null);
+
+  const search = el("input", {
+    id: "maq-search", class: "input", type: "search", placeholder: "Buscar máquina por nome",
+    "aria-label": "Buscar máquina por nome",
+    oninput: () => { state.query = search.value.trim().toLowerCase(); drawMachines(); },
+  });
+  const statusSelect = el("select", {
+    id: "maq-status", class: "input", "aria-label": "Mostrar máquinas",
+    onchange: () => { state.status = statusSelect.value; drawMachines(); },
+  }, ...FILTERS.map(([value, label]) => el("option", { value, text: label })));
+  const machineBody = el("tbody", {});
+  const machineEmpty = el("p", { class: "muted", role: "status" });
+  const machineTable = el("div", { class: "table-wrap" }, el("table", { class: "data-table" },
+    el("thead", {}, el("tr", {}, ...["Máquina", "Subconjuntos ativos", "Manutenções", "Situação", "Ações"]
+      .map((heading) => el("th", { scope: "col", text: heading })))),
+    machineBody));
+
+  const newMachine = el("input", {
+    id: "maq-new-name", class: "input", required: true, maxlength: 100, autocomplete: "off",
+    placeholder: "Nome da máquina", "aria-label": "Nome da nova máquina",
+  });
+  const machineButton = el("button", { class: "btn btn-primary", type: "submit" },
+    icon("i-plus"), el("span", { class: "label", text: "Cadastrar máquina" }));
+
+  const subsetTitle = el("h2", { id: "sub-title", class: "section-title", text: "Subconjuntos" });
+  const subsetHint = el("p", { class: "muted", id: "sub-hint" });
+  const subsetList = el("ul", { class: "fn-list", "aria-label": "Subconjuntos da máquina" });
+  const newSubset = el("input", {
+    id: "sub-new-name", class: "input", required: true, maxlength: 100, autocomplete: "off",
+    placeholder: "Nome do subconjunto", "aria-label": "Nome do novo subconjunto",
+  });
+  const subsetButton = el("button", { class: "btn btn-primary", type: "submit" },
+    icon("i-plus"), el("span", { class: "label", text: "Adicionar subconjunto" }));
+  const subsetForm = el("form", {
+    class: "inline-form", "aria-label": "Adicionar subconjunto",
+    onsubmit: (event) => {
+      event.preventDefault();
+      busy(subsetButton, "Adicionando…", () => run(async () => {
+        await managerApi.createSubset(state.selectedId, newSubset.value.trim());
+        newSubset.value = "";
+      }, "Subconjunto adicionado."))();
+    },
+  }, el("div", { class: "field" }, el("label", { for: "sub-new-name", text: "Novo subconjunto" }), newSubset), subsetButton);
+
+  const dialog = el("dialog", { id: "maq-edit", class: "dialog", "aria-labelledby": "maq-edit-title" });
+
+  const selected = () => state.machines.find((m) => m.id === state.selectedId) ?? null;
+
+  function drawMachines() {
+    const rows = state.machines.filter((m) =>
+      (state.status === "all" || (state.status === "active") === m.active) &&
+      (!state.query || m.name.toLowerCase().includes(state.query)));
+    machineBody.replaceChildren(...rows.map((m) => el("tr", { "data-id": m.id, "aria-current": m.id === state.selectedId ? "true" : null },
+      el("th", { scope: "row", text: m.name }),
+      el("td", { text: String(m.active_subset_count) }),
+      el("td", { text: String(m.maintenance_count) }),
+      el("td", {}, el("span", { class: `tag ${m.active ? "tag-ok" : "tag-off"}`, text: m.active ? "Ativa" : "Inativa" })),
+      el("td", { class: "row-actions" },
+        el("button", { class: "btn btn-ghost", type: "button", onclick: () => selectMachine(m.id) },
+          icon("i-layers"), el("span", { text: "Subconjuntos" })),
+        el("button", { class: "btn btn-ghost", type: "button", onclick: () => openEdit(m) },
+          icon("i-tool"), el("span", { text: "Editar" })),
+        el("button", { class: "btn btn-ghost", type: "button", onclick: () => toggleMachine(m) },
+          icon(m.active ? "i-eye-off" : "i-check"), el("span", { text: m.active ? "Desativar" : "Ativar" })),
+      ),
+    )));
+    machineEmpty.textContent = state.machines.length === 0
+      ? "Nenhuma máquina cadastrada ainda."
+      : rows.length === 0 ? "Nenhuma máquina encontrada com esses filtros." : "";
+    machineTable.hidden = rows.length === 0;
+  }
+
+  function drawSubsets() {
+    const machine = selected();
+    subsetTitle.textContent = machine ? `Subconjuntos de ${machine.name}` : "Subconjuntos";
+    subsetHint.textContent = machine
+      ? "Subconjuntos não são excluídos. Desativar tira o item das escolhas do registro."
+      : "Escolha uma máquina na lista para ver e editar os subconjuntos dela.";
+    subsetForm.hidden = !machine;
+    subsetList.replaceChildren(...state.subsets.map((s) => el("li", {},
+      el("span", { text: s.name }),
+      el("span", { class: "muted", text: `${s.maintenance_count} manut.` }),
+      el("span", { class: `tag ${s.active ? "tag-ok" : "tag-off"}`, text: s.active ? "Ativo" : "Inativo" }),
+      el("button", { class: "btn btn-ghost", type: "button", onclick: () => openSubsetEdit(s) },
+        icon("i-tool"), el("span", { text: "Editar" })),
+      el("button", { class: "btn btn-ghost", type: "button", onclick: () => toggleSubset(s) },
+        icon(s.active ? "i-eye-off" : "i-check"), el("span", { text: s.active ? "Desativar" : "Ativar" })),
+    )));
+    if (machine && state.subsets.length === 0) {
+      subsetList.replaceChildren(el("li", { class: "muted", text: "Esta máquina ainda não tem subconjuntos." }));
+    }
+  }
+
+  async function reload() {
+    state.machines = await managerApi.listMachines();
+    state.subsets = state.selectedId ? await managerApi.listManagerSubsets(state.selectedId) : [];
+    drawMachines();
+    drawSubsets();
+  }
+
+  async function run(action, okText) {
+    feedback.replaceChildren();
+    try {
+      await action();
+      await reload();
+      if (okText) feedback.append(message("ok", okText));
+    } catch (error) {
+      feedback.append(message("error", describeError(error)));
+    }
+  }
+
+  function selectMachine(id) {
+    state.selectedId = id;
+    run(() => Promise.resolve(), null);
+  }
+
+  function toggleMachine(m) {
+    const okText = m.active
+      ? "Máquina desativada. Ela deixa de aparecer nos registros novos; os subconjuntos seguem como estão."
+      : "Máquina ativada de novo.";
+    return run(() => managerApi.setMachineActive(m.id, !m.active), okText);
+  }
+
+  function toggleSubset(s) {
+    const okText = s.active
+      ? "Subconjunto desativado. Ele some das escolhas do registro."
+      : "Subconjunto ativado de novo.";
+    return run(() => managerApi.setSubsetActive(s.id, !s.active), okText);
+  }
+
+  function openDialog(title, input, save) {
+    const errorBox = el("div", { "aria-live": "polite" });
+    const submit = el("button", { class: "btn btn-primary", type: "submit" },
+      icon("i-save"), el("span", { class: "label", text: "Salvar" }));
+    const form = el("form", {
+      class: "auth-form",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        errorBox.replaceChildren();
+        try {
+          await save(input.value.trim());
+          dialog.close();
+          await run(() => Promise.resolve(), "Nome atualizado.");
+        } catch (error) {
+          errorBox.append(message("error", describeError(error)));
+        }
+      },
+    },
+      el("div", { class: "field" }, el("label", { for: input.id, text: "Nome" }), input),
+      errorBox,
+      el("div", { class: "dialog-actions" },
+        el("button", { class: "btn btn-secondary", type: "button", onclick: () => dialog.close() }, el("span", { text: "Cancelar" })),
+        submit));
+    dialog.replaceChildren(el("h2", { id: "maq-edit-title", text: title }), form);
+    dialog.showModal();
+    input.focus();
+  }
+
+  function openEdit(m) {
+    const input = el("input", { id: "maq-edit-name", class: "input", required: true, maxlength: 100, value: m.name });
+    openDialog("Editar máquina", input, (name) => managerApi.updateMachine(m.id, name));
+  }
+
+  function openSubsetEdit(s) {
+    const input = el("input", { id: "sub-edit-name", class: "input", required: true, maxlength: 100, value: s.name });
+    openDialog("Editar subconjunto", input, (name) => managerApi.updateSubset(s.id, name));
+  }
+
+  main.replaceChildren(
+    el("section", { class: "page-head" },
+      el("a", { class: "btn btn-link back", href: "#painel" }, icon("i-arrow-left"), "Voltar ao início"),
+      el("h1", { id: "maq-title", tabindex: "-1", text: "Máquinas e subconjuntos" }),
+    ),
+    feedback,
+    el("div", { class: "grid-2" },
+      el("section", { class: "card", "aria-labelledby": "maq-list-title" },
+        el("h2", { id: "maq-list-title", class: "section-title", text: "Máquinas" }),
+        el("div", { class: "toolbar" }, search, statusSelect),
+        machineTable,
+        machineEmpty,
+        el("h3", { class: "section-title small", text: "Nova máquina" }),
+        el("form", {
+          class: "inline-form", "aria-label": "Cadastrar máquina",
+          onsubmit: (event) => {
+            event.preventDefault();
+            busy(machineButton, "Cadastrando…", () => run(async () => {
+              await managerApi.createMachine(newMachine.value.trim());
+              newMachine.value = "";
+            }, "Máquina cadastrada."))();
+          },
+        }, el("div", { class: "field" }, el("label", { for: "maq-new-name", text: "Nome" }), newMachine), machineButton),
+      ),
+      el("section", { class: "card", "aria-labelledby": "sub-title" },
+        subsetTitle,
+        subsetHint,
+        subsetList,
+        subsetForm,
+      ),
+    ),
+    dialog,
+  );
+  subsetForm.hidden = true;
+
+  try {
+    await reload();
+  } catch (error) {
+    feedback.append(message("error", describeError(error)));
+  }
+  $("maq-title").focus();
+}
+
+const ROLE_LABEL = { owner: "Administrador principal", manager: "Gestor" };
+
+/** Tela Usuários (só owner). A API recusa qualquer outro perfil; aqui só se exibe o erro. */
+async function renderUsers(user, notice) {
+  setActions(logoutButton());
+  const state = { users: [] };
+  const feedback = el("div", { id: "usr-feedback", "aria-live": "polite" },
+    notice ? message("ok", notice) : null);
+  const body = el("tbody", {});
+  const table = el("div", { class: "table-wrap" }, el("table", { class: "data-table" },
+    el("thead", {}, el("tr", {}, ...["Nome", "E-mail", "Perfil", "Situação", "Último acesso", "Ações"]
+      .map((heading) => el("th", { scope: "col", text: heading })))),
+    body));
+
+  const dialog = el("dialog", { id: "usr-dialog", class: "dialog", "aria-labelledby": "usr-dialog-title" });
+
+  const formatDate = (value) => (value
+    ? new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+    : "Nunca");
+
+  function showTemporary(title, email, temporary) {
+    const code = el("code", { id: "usr-temp", class: "temp-code", text: temporary });
+    dialog.replaceChildren(
+      el("h2", { id: "usr-dialog-title", text: title }),
+      el("p", { text: `Senha temporária de ${email}:` }),
+      code,
+      message("warn", "Anote agora. Esta senha não será mostrada de novo. No primeiro acesso, a pessoa precisa criar a própria senha."),
+      el("div", { class: "dialog-actions" },
+        el("button", { class: "btn btn-primary", type: "button", onclick: () => dialog.close() },
+          el("span", { text: "Entendi" }))),
+    );
+    dialog.showModal();
+    code.focus?.();
+  }
+
+  function draw() {
+    body.replaceChildren(...state.users.map((u) => el("tr", { "data-id": u.id },
+      el("th", { scope: "row", text: u.name }),
+      el("td", { text: u.email }),
+      el("td", { text: ROLE_LABEL[u.role] ?? u.role }),
+      el("td", {}, el("span", { class: `tag ${u.active ? "tag-ok" : "tag-off"}`, text: u.active ? "Ativa" : "Desativada" })),
+      el("td", { text: formatDate(u.last_login_at) }),
+      el("td", { class: "row-actions" }, ...(u.role === "owner"
+        ? [el("span", { class: "muted", text: "Conta protegida" })]
+        : [
+          el("button", { class: "btn btn-ghost", type: "button", onclick: () => resetPassword(u) },
+            icon("i-eye"), el("span", { text: "Redefinir senha" })),
+          el("button", { class: "btn btn-ghost", type: "button", onclick: () => toggleUser(u) },
+            icon(u.active ? "i-eye-off" : "i-check"), el("span", { text: u.active ? "Desativar" : "Reativar" })),
+        ])),
+    )));
+  }
+
+  async function reload() {
+    state.users = await managerApi.listUsers();
+    draw();
+  }
+
+  async function run(action, okText) {
+    feedback.replaceChildren();
+    try {
+      const result = await action();
+      await reload();
+      if (okText) feedback.append(message("ok", okText));
+      return result;
+    } catch (error) {
+      feedback.append(message("error", describeError(error)));
+      return undefined;
+    }
+  }
+
+  async function resetPassword(u) {
+    if (!window.confirm(`Redefinir a senha de ${u.name}? A senha atual deixa de funcionar e as sessões abertas são encerradas.`)) return;
+    const result = await run(() => managerApi.resetUserPassword(u.id), null);
+    if (result) showTemporary("Nova senha temporária", u.email, result.temporary_password);
+  }
+
+  function toggleUser(u) {
+    const okText = u.active ? "Conta desativada. A pessoa não consegue mais entrar." : "Conta reativada.";
+    return run(() => managerApi.setUserActive(u.id, !u.active), okText);
+  }
+
+  const name = el("input", { id: "usr-name", class: "input", required: true, maxlength: 100, autocomplete: "off" });
+  const email = el("input", { id: "usr-email", class: "input", type: "email", required: true, maxlength: 255, autocomplete: "off", spellcheck: "false" });
+  const submit = el("button", { class: "btn btn-primary", type: "submit" },
+    icon("i-user-plus"), el("span", { class: "label", text: "Criar gestor" }));
+  const createForm = el("form", {
+    class: "inline-form", "aria-label": "Criar gestor",
+    onsubmit: (event) => {
+      event.preventDefault();
+      busy(submit, "Criando…", async () => {
+        const result = await run(() => managerApi.createManager(name.value.trim(), email.value.trim()), null);
+        if (result) {
+          name.value = "";
+          email.value = "";
+          showTemporary("Gestor criado", result.user.email, result.temporary_password);
+        }
+      })();
+    },
+  },
+    el("div", { class: "field" }, el("label", { for: "usr-name", text: "Nome" }), name),
+    el("div", { class: "field" }, el("label", { for: "usr-email", text: "E-mail" }), email),
+    submit);
+
+  main.replaceChildren(
+    el("section", { class: "page-head" },
+      el("a", { class: "btn btn-link back", href: "#painel" }, icon("i-arrow-left"), "Voltar ao início"),
+      el("h1", { id: "usr-title", tabindex: "-1", text: "Usuários" }),
+    ),
+    feedback,
+    el("section", { class: "card", "aria-labelledby": "usr-list-title" },
+      el("h2", { id: "usr-list-title", class: "section-title", text: "Contas" }),
+      table,
+      el("h3", { class: "section-title small", text: "Novo gestor" }),
+      el("p", { class: "muted", text: "A senha temporária é gerada pelo sistema e exibida uma única vez." }),
+      createForm,
+    ),
+    dialog,
+  );
+
+  try {
+    await reload();
+  } catch (error) {
+    feedback.append(message("error", describeError(error)));
+  }
+  $("usr-title").focus();
+}
+
 function renderLoadError(error) {
   setActions();
   main.replaceChildren(
@@ -562,12 +913,14 @@ async function render(name, notice = pendingNotice) {
   if (!currentUser.must_change_password && name === "trocar-senha") return routeTo("painel");
   if (name === "trocar-senha") return renderChangePassword(currentUser);
   if (name === "tecnicos") return renderTechnicians(currentUser, notice);
+  if (name === "maquinas") return renderMachines(currentUser, notice);
+  if (name === "usuarios") return renderUsers(currentUser, notice);
   return renderPanel(currentUser, notice);
 }
 
 function currentRoute() {
   const name = location.hash.slice(1);
-  return ["login", "trocar-senha", "painel", "tecnicos"].includes(name) ? name : "painel";
+  return ["login", "trocar-senha", "painel", "tecnicos", "maquinas", "usuarios"].includes(name) ? name : "painel";
 }
 
 window.addEventListener("hashchange", () => {

@@ -55,3 +55,43 @@ class ManagerTechnicianRead(BaseModel):
     function_name: str
     active: bool
     maintenance_count: int
+
+
+class MachineManagerRead(BaseModel):
+    id: int
+    name: str
+    active: bool
+    maintenance_count: int
+    active_subset_count: int
+
+
+class SubsetManagerRead(BaseModel):
+    id: int
+    name: str
+    machine_id: int
+    active: bool
+    maintenance_count: int
+
+
+class MachineCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName
+
+
+class MachineUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName | None = None
+
+
+class SubsetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName
+
+
+class SubsetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName | None = None

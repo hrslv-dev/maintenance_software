@@ -87,7 +87,9 @@ class MaintenanceService:
         with unit_of_work(self.session):
             rules.validate_period(started_at, finished_at)
             rules.validate_description(description)
-            get_or_404(self.machine_repository, "machine", machine_id)
+            machine = get_or_404(self.machine_repository, "machine", machine_id)
+            if not machine.active:
+                raise InactiveItemError("machine", machine.id, machine.name)
             technician = get_or_404(self.technician_repository, "technician", technician_id)
             if not technician.active:
                 raise InactiveItemError("technician", technician.id, technician.name)
@@ -129,6 +131,8 @@ class MaintenanceService:
     ) -> SubsetMaintenanceModel:
         """Aplica a regra da mesma máquina e grava o vínculo (sem commit)."""
         subset = get_or_404(self.subset_repository, "subset", subset_id)
+        if not subset.active:
+            raise InactiveItemError("subset", subset.id, subset.name)
         if subset.machine_id != maintenance.machine_id:
             raise SubsetMachineMismatchError(
                 subset.id, subset.machine_id, maintenance.machine_id
