@@ -136,6 +136,5 @@ def test_repeated_subset_ids_are_removed_keeping_order():
     assert MaintenanceCreate.model_validate(VALID | {"subset_ids": [3, 1, 3, 1]}).subset_ids == [3, 1]
 
 
-@pytest.mark.xfail(reason="Revisão de 25/11/2026: true é convertido em id 1")
 def test_boolean_is_not_an_id():
     assert error_fields(VALID | {"machine_id": True}) == ["machine_id"]

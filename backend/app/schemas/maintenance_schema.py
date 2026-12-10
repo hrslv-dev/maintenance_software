@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictInt,
     field_validator,
     model_validator,
 )
@@ -32,19 +33,20 @@ class MaintenanceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Obrigatórios: não têm valor padrão
-    machine_id: int = Field(gt=0)
-    technician_id: int = Field(gt=0)
+    # StrictInt: booleano (true/false) não vira id 1 ou 0 por conversão.
+    machine_id: StrictInt = Field(gt=0)
+    technician_id: StrictInt = Field(gt=0)
     started_at: AwareDatetime  # data e hora COM fuso
     finished_at: AwareDatetime
     service: ServiceCategory
     maintenance_type: MaintenanceType
 
     # Opcionais: têm valor padrão
-    operator_id: int | None = Field(default=None, gt=0)
+    operator_id: StrictInt | None = Field(default=None, gt=0)
     problem: ProblemCategory | None = None  # obrigatório em corretiva
     description: str | None = None
     # Começa vazia; cada item deve ser maior que 0; repetidos são removidos
-    subset_ids: list[Annotated[int, Field(gt=0)]] = Field(default_factory=list)
+    subset_ids: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list)
 
     @field_validator("started_at", "finished_at", mode="before")
     @classmethod
@@ -70,6 +72,9 @@ class MaintenanceCreate(BaseModel):
         """Apara os espaços do início e do fim; se não sobrar texto, é ``None``."""
         if value is None:
             return None
+        # O PostgreSQL não aceita o caractere NUL em texto: recusar aqui evita erro 500.
+        if "\x00" in value:
+            raise ValueError("a descrição não pode conter o caractere nulo (\\x00)")
         return value.strip() or None
 
     @field_validator("subset_ids")

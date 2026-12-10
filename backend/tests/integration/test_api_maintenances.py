@@ -96,6 +96,5 @@ def test_rejected_maintenance_writes_nothing(api, data, payload, table_counts,
     assert table_counts() == before
 
 
-@pytest.mark.xfail(reason="Revisão de 25/11/2026: NUL em description vira erro 500")
 def test_nul_character_in_description_is_a_validation_error(api, payload):
     assert api("POST", "/maintenances", payload(description="a\x00b")).status == 422

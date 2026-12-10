@@ -1101,8 +1101,7 @@
     },
     {
       "caso": "Id booleano",
-      "comentario": "true não é um id. Hoje é convertido em 1 e grava na máquina 1 (pendência da revisão).",
-      "falha_conhecida": "Revisão de 25/11/2026: true é convertido em id 1",
+      "comentario": "true não é um id: a API responde 422 e nada é gravado.",
       "esperado": {
         "status": 422,
         "code": "validation_error"
