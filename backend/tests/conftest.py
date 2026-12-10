@@ -39,10 +39,11 @@ def request_app():
         headers = [(b"content-type", b"application/json")]
         if cookie:
             headers.append((b"cookie", cookie.encode()))
+        path, _, query = path.partition("?")
         scope = {
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
             "method": method, "path": path, "raw_path": path.encode(),
-            "root_path": "", "scheme": "http", "query_string": b"",
+            "root_path": "", "scheme": "http", "query_string": query.encode(),
             "headers": headers,
             "server": ("test", 80), "client": ("test", 1),
         }

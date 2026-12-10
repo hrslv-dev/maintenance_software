@@ -124,6 +124,13 @@ export const managerApi = {
   updateMachine: (id, name) => request("PATCH", `/manager/machines/${encodeURIComponent(id)}`, { name }),
   setMachineActive: (id, active) =>
     request("PUT", `/manager/machines/${encodeURIComponent(id)}/active`, { active }),
+  indicators: (params) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+    }
+    return request("GET", `/manager/indicators?${query.toString()}`);
+  },
   listUsers: () => request("GET", "/manager/users"),
   createManager: (name, email) => request("POST", "/manager/users", { name, email }),
   resetUserPassword: (id) => request("POST", `/manager/users/${encodeURIComponent(id)}/reset-password`),

@@ -2,7 +2,8 @@
 // a tela só reage aos erros (code/message). Mesma linguagem visual da tela de registro.
 // Todo texto vindo da API entra por textContent (nunca innerHTML).
 
-import { ApiError, authApi, managerApi, NetworkError } from "./api.js";
+import { ApiError, authApi, managerApi, NetworkError, serverNow } from "./api.js";
+import { barWidth, defaultPeriod, fillMonths, percent, subsetLabel, topN } from "./indicators-logic.js";
 
 const $ = (id) => document.getElementById(id);
 const main = $("main");
@@ -238,9 +239,7 @@ function renderChangePassword(user) {
   current.input.focus();
 }
 
-const SOON = [
-  ["i-chart", "Indicadores", false],
-];
+const SOON = [];
 
 function renderPanel(user, notice) {
   setActions(logoutButton());
@@ -260,12 +259,13 @@ function renderPanel(user, notice) {
         el("a", { class: "btn btn-primary", href: "/?origem=gestor" }, icon("i-tool"), el("span", { class: "label", text: "Registrar manutenção" })),
         el("a", { class: "btn btn-secondary", href: "#tecnicos" }, icon("i-user"), el("span", { class: "label", text: "Técnicos e funções" })),
         el("a", { class: "btn btn-secondary", href: "#maquinas" }, icon("i-box"), el("span", { class: "label", text: "Máquinas e subconjuntos" })),
+        el("a", { class: "btn btn-secondary", href: "#indicadores" }, icon("i-chart"), el("span", { class: "label", text: "Indicadores" })),
         user.role === "owner"
           ? el("a", { class: "btn btn-secondary", href: "#usuarios" }, icon("i-shield"), el("span", { class: "label", text: "Usuários" }))
           : null,
       ),
-      el("h2", { class: "section-title", text: "Próximas etapas" }),
-      el("ul", { class: "soon" }, ...soon.map(([name, label]) =>
+      soon.length === 0 ? null : el("h2", { class: "section-title", text: "Próximas etapas" }),
+      soon.length === 0 ? null : el("ul", { class: "soon" }, ...soon.map(([name, label]) =>
         el("li", {}, icon(name), el("span", { text: label }), el("span", { class: "tag", text: "Em breve" })))),
     ),
   );
@@ -725,6 +725,182 @@ async function renderMachines(user, notice) {
 }
 
 const ROLE_LABEL = { owner: "Administrador principal", manager: "Gestor" };
+const TYPE_OPTIONS = [["", "Todos os tipos"], ["Corretiva", "Corretiva"], ["Preventiva", "Preventiva"]];
+
+/** Painel de indicadores. Contagens vêm prontas do servidor; a tela só desenha. */
+async function renderIndicators(user, notice) {
+  setActions(logoutButton());
+  const initial = defaultPeriod(new Date(serverNow()));
+  const state = { from: initial.from, to: initial.to, machineId: "", type: "" };
+  const feedback = el("div", { id: "ind-feedback", "aria-live": "polite" },
+    notice ? message("ok", notice) : null);
+  const updated = el("p", { id: "ind-updated", class: "muted", "aria-live": "polite" });
+  const cards = el("div", { class: "kpis" });
+  const charts = el("div", { class: "charts" });
+
+  const fromInput = el("input", { id: "ind-from", class: "input", type: "month", value: state.from, "aria-label": "Mês inicial" });
+  const toInput = el("input", { id: "ind-to", class: "input", type: "month", value: state.to, "aria-label": "Mês final" });
+  const machineSelect = el("select", { id: "ind-machine", class: "input", "aria-label": "Filtrar por máquina" },
+    el("option", { value: "", text: "Todas as máquinas" }));
+  const typeSelect = el("select", { id: "ind-type", class: "input", "aria-label": "Filtrar por tipo" },
+    ...TYPE_OPTIONS.map(([value, label]) => el("option", { value, text: label })));
+
+  const refresh = () => {
+    state.from = fromInput.value;
+    state.to = toInput.value;
+    state.machineId = machineSelect.value;
+    state.type = typeSelect.value;
+    load();
+  };
+  for (const input of [fromInput, toInput, machineSelect, typeSelect]) {
+    input.addEventListener("change", refresh);
+  }
+
+  function clearFilters() {
+    const period = defaultPeriod(new Date(serverNow()));
+    fromInput.value = period.from;
+    toInput.value = period.to;
+    machineSelect.value = "";
+    typeSelect.value = "";
+    refresh();
+  }
+
+  function kpi(label, value, extra) {
+    return el("div", { class: "kpi" },
+      el("span", { class: "kpi-label", text: label }),
+      el("strong", { class: "kpi-value", text: String(value) }),
+      extra ? el("span", { class: "muted", text: extra }) : null);
+  }
+
+  /** Tabela com barra: o número sempre aparece em texto, a cor não é o único sinal. */
+  function barTable(caption, headers, rows, { maxRows = null, toggleId } = {}) {
+    const max = Math.max(0, ...rows.map((r) => r.total));
+    const shown = maxRows ? topN(rows, maxRows) : { shown: rows, hidden: 0 };
+    const body = el("tbody", {}, ...shown.shown.map((row) => {
+      const bar = el("span", { class: "bar", "aria-hidden": "true" });
+      bar.style.width = `${barWidth(row.total, max)}%`;
+      return el("tr", {},
+        el("th", { scope: "row", text: row.label }),
+        el("td", { class: "bar-cell" }, bar, el("span", { class: "bar-value", text: String(row.total) })));
+    }));
+    const table = el("table", { class: "data-table bar-table" },
+      el("caption", { class: "sr-only", text: caption }),
+      el("thead", {}, el("tr", {}, el("th", { scope: "col", text: headers[0] }), el("th", { scope: "col", text: headers[1] }))),
+      body);
+    const parts = [table];
+    if (shown.hidden > 0) {
+      const extra = rows.slice(maxRows);
+      const extraBody = el("tbody", {}, ...extra.map((row) => el("tr", {},
+        el("th", { scope: "row", text: row.label }), el("td", { text: String(row.total) }))));
+      const more = el("table", { class: "data-table bar-table", hidden: true, id: toggleId },
+        el("caption", { class: "sr-only", text: `${caption} (todos)` }), extraBody);
+      const button = el("button", { class: "btn btn-link", type: "button", "aria-expanded": "false",
+        "aria-controls": toggleId,
+        onclick: () => {
+          const open = more.hidden;
+          more.hidden = !open;
+          button.setAttribute("aria-expanded", String(open));
+          button.textContent = open ? "Ver menos" : `Ver todos (${rows.length})`;
+        } }, `Ver todos (${rows.length})`);
+      parts.push(more, button);
+    }
+    return el("section", { class: "card chart", "aria-label": caption },
+      el("h2", { class: "section-title small", text: caption }), ...parts);
+  }
+
+  function drawMonthly(data) {
+    const months = fillMonths(data.by_month, data.period.from, data.period.to);
+    const max = Math.max(0, ...months.flatMap((m) => [m.corrective, m.preventive]));
+    const rows = months.map((m) => el("tr", {},
+      el("th", { scope: "row", text: m.month }),
+      el("td", {}, barCell(m.corrective, max)),
+      el("td", {}, barCell(m.preventive, max))));
+    return el("section", { class: "card chart", "aria-label": "Evolução mensal" },
+      el("h2", { class: "section-title small", text: "Evolução mensal" }),
+      el("p", { class: "muted", text: "Corretivas e preventivas por mês. Os números aparecem ao lado de cada barra." }),
+      el("table", { class: "data-table bar-table" },
+        el("thead", {}, el("tr", {},
+          el("th", { scope: "col", text: "Mês" }),
+          el("th", { scope: "col", text: "Corretivas" }),
+          el("th", { scope: "col", text: "Preventivas" }))),
+        el("tbody", {}, ...rows)));
+  }
+
+  function barCell(value, max) {
+    const bar = el("span", { class: "bar", "aria-hidden": "true" });
+    bar.style.width = `${barWidth(value, max)}%`;
+    return el("span", { class: "bar-cell" }, bar, el("span", { class: "bar-value", text: String(value) }));
+  }
+
+  function draw(data) {
+    const { totals } = data;
+    cards.replaceChildren(
+      kpi("Total de manutenções", totals.total),
+      kpi("Corretivas", totals.corrective, `${percent(totals.corrective, totals.total)}% do total`),
+      kpi("Preventivas", totals.preventive, `${percent(totals.preventive, totals.total)}% do total`),
+    );
+    updated.textContent = `Última atualização: ${new Date(data.generated_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`;
+    charts.replaceChildren(
+      drawMonthly(data),
+      barTable("Por máquina", ["Máquina", "Manutenções"],
+        data.by_machine.map((m) => ({ label: m.name, total: m.total }))),
+      barTable("Por subconjunto (10 mais frequentes)", ["Máquina › Subconjunto", "Manutenções"],
+        data.by_subset.map((s) => ({ label: subsetLabel(s), total: s.total })),
+        { maxRows: 10, toggleId: "ind-subsets-all" }),
+      barTable("Por técnico", ["Técnico", "Manutenções"],
+        data.by_technician.map((t) => ({ label: t.name, total: t.total }))),
+      barTable("Por operador", ["Operador", "Manutenções"],
+        data.by_operator.map((o) => ({ label: o.name ?? "Sem operador", total: o.total }))),
+    );
+  }
+
+  async function load() {
+    feedback.replaceChildren();
+    try {
+      const data = await managerApi.indicators({
+        from: state.from, to: state.to,
+        machine_id: state.machineId || undefined,
+        type: state.type || undefined,
+      });
+      draw(data);
+    } catch (error) {
+      feedback.append(message("error", describeError(error)));
+    }
+  }
+
+  main.replaceChildren(
+    el("section", { class: "page-head" },
+      el("a", { class: "btn btn-link back", href: "#painel" }, icon("i-arrow-left"), "Voltar ao início"),
+      el("h1", { id: "ind-title", tabindex: "-1", text: "Indicadores" }),
+      el("div", { class: "ind-meta" }, updated,
+        el("button", { class: "btn btn-secondary", type: "button", onclick: () => load() },
+          icon("i-clock"), el("span", { text: "Recarregar" }))),
+    ),
+    feedback,
+    el("section", { class: "card", "aria-labelledby": "ind-filters-title" },
+      el("h2", { id: "ind-filters-title", class: "section-title small", text: "Filtros" }),
+      el("div", { class: "toolbar filters" },
+        el("div", { class: "field" }, el("label", { for: "ind-from", text: "De" }), fromInput),
+        el("div", { class: "field" }, el("label", { for: "ind-to", text: "Até" }), toInput),
+        el("div", { class: "field" }, el("label", { for: "ind-machine", text: "Máquina" }), machineSelect),
+        el("div", { class: "field" }, el("label", { for: "ind-type", text: "Tipo" }), typeSelect),
+        el("button", { class: "btn btn-ghost", type: "button", onclick: clearFilters }, icon("i-eraser"), el("span", { text: "Limpar filtros" })),
+      ),
+      el("p", { class: "muted", text: "Período padrão: últimos 6 meses. Máximo de 24 meses." }),
+    ),
+    cards,
+    charts,
+  );
+  $("ind-title").focus();
+
+  try {
+    const machines = await managerApi.listMachines();
+    machineSelect.append(...machines.map((m) => el("option", { value: String(m.id), text: m.active ? m.name : `${m.name} (inativa)` })));
+  } catch (error) {
+    feedback.append(message("error", describeError(error)));
+  }
+  await load();
+}
 
 /** Tela Usuários (só owner). A API recusa qualquer outro perfil; aqui só se exibe o erro. */
 async function renderUsers(user, notice) {
@@ -915,12 +1091,13 @@ async function render(name, notice = pendingNotice) {
   if (name === "tecnicos") return renderTechnicians(currentUser, notice);
   if (name === "maquinas") return renderMachines(currentUser, notice);
   if (name === "usuarios") return renderUsers(currentUser, notice);
+  if (name === "indicadores") return renderIndicators(currentUser, notice);
   return renderPanel(currentUser, notice);
 }
 
 function currentRoute() {
   const name = location.hash.slice(1);
-  return ["login", "trocar-senha", "painel", "tecnicos", "maquinas", "usuarios"].includes(name) ? name : "painel";
+  return ["login", "trocar-senha", "painel", "tecnicos", "maquinas", "usuarios", "indicadores"].includes(name) ? name : "painel";
 }
 
 window.addEventListener("hashchange", () => {

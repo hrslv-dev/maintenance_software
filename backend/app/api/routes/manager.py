@@ -6,11 +6,12 @@ em seus próprios módulos.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.dependencies import (
     ReadyAuthDep,
     OwnerAuthDep,
+    get_indicator_service,
     get_machine_service,
     get_user_service,
     get_subset_service,
@@ -36,6 +37,8 @@ from app.schemas.user_manager_schema import (
     UserManagerRead,
     UserWithTemporaryPassword,
 )
+from app.schemas.indicator_schema import IndicatorsRead
+from app.services.indicator_service import IndicatorService
 from app.services.machine_service import MachineService
 from app.services.user_service import UserService
 from app.services.subset_service import SubsetService
@@ -51,6 +54,7 @@ TechnicianServiceDep = Annotated[TechnicianService, Depends(get_technician_servi
 MachineServiceDep = Annotated[MachineService, Depends(get_machine_service)]
 SubsetServiceDep = Annotated[SubsetService, Depends(get_subset_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+IndicatorServiceDep = Annotated[IndicatorService, Depends(get_indicator_service)]
 
 
 def _technician_read(technician, maintenance_count: int) -> ManagerTechnicianRead:
@@ -214,3 +218,18 @@ def reset_password(user_id: int, _: OwnerAuthDep, service: UserServiceDep):
 @router.put("/users/{user_id}/active", response_model=UserManagerRead)
 def set_user_active(user_id: int, body: ActiveUpdate, _: OwnerAuthDep, service: UserServiceDep):
     return service.set_active(user_id, body.active)
+
+
+# ---------------------------------------------------------------- indicadores
+
+@router.get("/indicators", response_model=IndicatorsRead)
+def indicators(
+    _: ReadyAuthDep,
+    service: IndicatorServiceDep,
+    from_month: Annotated[str, Query(alias="from", description="Mês inicial, AAAA-MM")],
+    to_month: Annotated[str, Query(alias="to", description="Mês final, AAAA-MM")],
+    machine_id: Annotated[int | None, Query(gt=0)] = None,
+    maintenance_type: Annotated[str | None, Query(alias="type", description="Corretiva ou Preventiva")] = None,
+):
+    """Totais e agrupamentos do período, contados no banco. Owner e gestor."""
+    return service.summary(from_month, to_month, machine_id, maintenance_type)
