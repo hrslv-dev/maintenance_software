@@ -16,7 +16,7 @@ os.environ.update(
 
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pytest
 
@@ -27,19 +27,23 @@ class Response:
     body: object
     headers: dict[str, str]
     raised: Exception | None  # exceção relançada ao servidor (erro 500)
+    set_cookies: list[str] = field(default_factory=list)  # cabeçalhos Set-Cookie
 
 
 @pytest.fixture
 def request_app():
     """Função que chama um app ASGI direto, sem servidor HTTP."""
 
-    def call(app, method, path, body=None) -> Response:
+    def call(app, method, path, body=None, cookie=None) -> Response:
         raw = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
+        headers = [(b"content-type", b"application/json")]
+        if cookie:
+            headers.append((b"cookie", cookie.encode()))
         scope = {
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
             "method": method, "path": path, "raw_path": path.encode(),
             "root_path": "", "scheme": "http", "query_string": b"",
-            "headers": [(b"content-type", b"application/json")],
+            "headers": headers,
             "server": ("test", 80), "client": ("test", 1),
         }
         sent, raised = [], None
@@ -62,6 +66,7 @@ def request_app():
             body = json.loads(content or b"null")
         else:
             body = content.decode()  # HTML, CSS, JS
-        return Response(sent[0]["status"], body, headers, raised)
+        set_cookies = [v.decode() for k, v in sent[0]["headers"] if k == b"set-cookie"]
+        return Response(sent[0]["status"], body, headers, raised, set_cookies)
 
     return call

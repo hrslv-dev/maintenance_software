@@ -16,9 +16,17 @@ from starlette.exceptions import HTTPException
 from app.schemas.error_schema import ErrorResponse
 from app.domain.exceptions import (
     DomainError,
+    DuplicateEmailError,
     DuplicateOperatorError,
     DuplicateSubsetLinkError,
+    ForbiddenError,
+    InactiveUserError,
+    InvalidCredentialsError,
     NotFoundError,
+    OwnerAlreadyExistsError,
+    PasswordChangeRequiredError,
+    ProtectedOwnerError,
+    UnauthenticatedError,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,6 +37,14 @@ _DOMAIN_STATUS: dict[type[DomainError], int] = {
     NotFoundError: 404,
     DuplicateOperatorError: 409,
     DuplicateSubsetLinkError: 409,
+    DuplicateEmailError: 409,
+    OwnerAlreadyExistsError: 409,
+    InvalidCredentialsError: 401,
+    UnauthenticatedError: 401,
+    InactiveUserError: 403,
+    PasswordChangeRequiredError: 403,
+    ForbiddenError: 403,
+    ProtectedOwnerError: 403,
 }
 _DEFAULT_DOMAIN_STATUS = 422
 

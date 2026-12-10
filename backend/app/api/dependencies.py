@@ -4,9 +4,12 @@ from collections.abc import Iterator
 from typing import Annotated
 
 import sqlalchemy.orm as orm
-from fastapi import Depends
+from fastapi import Depends, Request
 
+from app.domain.exceptions import ForbiddenError, PasswordChangeRequiredError
 from app.infrastructure.conf.session import create_session
+from app.infrastructure.security import SESSION_COOKIE_NAME
+from app.services.auth_service import AuthContext, AuthService
 from app.services.machine_service import MachineService
 from app.services.maintenance_service import MaintenanceService
 from app.services.operator_service import OperatorService
@@ -48,3 +51,38 @@ def get_operator_service(session: SessionDep) -> OperatorService:
 
 def get_maintenance_service(session: SessionDep) -> MaintenanceService:
     return MaintenanceService(session)
+
+
+def get_auth_service(session: SessionDep) -> AuthService:
+    return AuthService(session)
+
+
+AuthDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_current_auth(request: Request, auth: AuthDep) -> AuthContext:
+    """Exige sessão válida (cookie). Sem ela, a API responde 401."""
+    return auth.authenticate(request.cookies.get(SESSION_COOKIE_NAME))
+
+
+CurrentAuthDep = Annotated[AuthContext, Depends(get_current_auth)]
+
+
+def get_ready_auth(context: CurrentAuthDep) -> AuthContext:
+    """Sessão válida E senha já trocada. Com troca pendente, responde 403 próprio."""
+    if context.user.must_change_password:
+        raise PasswordChangeRequiredError("Crie sua senha antes de continuar.")
+    return context
+
+
+ReadyAuthDep = Annotated[AuthContext, Depends(get_ready_auth)]
+
+
+def get_owner_auth(context: ReadyAuthDep) -> AuthContext:
+    """Sessão válida, senha trocada e perfil ``owner``."""
+    if context.user.role != "owner":
+        raise ForbiddenError("Só o administrador principal pode fazer isso.")
+    return context
+
+
+OwnerAuthDep = Annotated[AuthContext, Depends(get_owner_auth)]

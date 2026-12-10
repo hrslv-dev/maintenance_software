@@ -75,6 +75,8 @@ async function request(method, path, body) {
     clockListeners.forEach((listener) => listener(offsetMs));
   }
 
+  if (response.status === 204 && response.ok) return null; // sem corpo (logout, troca de senha)
+
   let data;
   try {
     data = await response.json();
@@ -95,4 +97,13 @@ export const api = {
   listOperators: () => request("GET", "/operators"),
   createOperator: (name) => request("POST", "/operators", { name }),
   createMaintenance: (body) => request("POST", "/maintenances", body),
+};
+
+/** Sessão do gestor. A API decide tudo; a tela só reage aos erros (code/message). */
+export const authApi = {
+  login: (email, password) => request("POST", "/auth/login", { email, password }),
+  logout: () => request("POST", "/auth/logout"),
+  me: () => request("GET", "/auth/me"),
+  changePassword: (currentPassword, newPassword) =>
+    request("POST", "/auth/password", { current_password: currentPassword, new_password: newPassword }),
 };

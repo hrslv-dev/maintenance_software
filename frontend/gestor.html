@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Área do gestor · Uni-Stein</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/js/gestor.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir para o conteúdo</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">
+        <img src="/static/assets/logo.png" alt="Uni-Stein">
+      </span>
+      <span class="brand-sub">Área do gestor</span>
+    </div>
+    <div class="topbar-actions" id="topbar-actions"></div>
+    <button type="button" class="btn btn-ghost" id="theme-toggle" aria-pressed="false">
+      <span id="theme-label">Modo escuro</span>
+    </button>
+  </header>
+
+  <div class="banners" id="banners" aria-live="polite"></div>
+
+  <main class="page" id="main" tabindex="-1"></main>
+</body>
+</html>

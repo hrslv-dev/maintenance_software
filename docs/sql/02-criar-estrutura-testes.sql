@@ -1,6 +1,7 @@
 -- Também usado pela suíte pytest (backend/tests/conftest.py).
--- Passo 2: cria as oito tabelas. As sete primeiras são as do banco cmms em
--- 25/11/2026, com "active" em machines e subsets e a tabela users (09/12/2026).
+-- Passo 2: cria as nove tabelas. As sete primeiras são as do banco cmms em
+-- 25/11/2026, com "active" em machines e subsets, a tabela users (09/12/2026)
+-- e a tabela sessions (10/12/2026).
 -- Conecte-se ao banco "cmms_test". Em qualquer outro banco, a trava abaixo
 -- interrompe a execução. Tudo roda em uma transação: se algo falhar, nada fica.
 
@@ -113,5 +114,20 @@ CREATE INDEX idx_maintenance_technician ON public.maintenance (technician_id);
 CREATE INDEX idx_maintenance_machine ON public.maintenance (machine_id);
 CREATE INDEX idx_subsets_maintenance_subset ON public.subsets_maintenance (subset_id);
 CREATE INDEX idx_technicians_function ON public.technicians (function_id);
+
+CREATE TABLE public.sessions (
+    id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      INTEGER NOT NULL,
+    token_hash   VARCHAR(64) NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at   TIMESTAMPTZ NOT NULL,
+    CONSTRAINT uq_sessions_token_hash UNIQUE (token_hash),
+    CONSTRAINT fk_sessions_user FOREIGN KEY (user_id)
+        REFERENCES public.users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_sessions_expires_after_created CHECK (expires_at > created_at)
+);
+
+CREATE INDEX idx_sessions_user ON public.sessions (user_id);
 
 COMMIT;

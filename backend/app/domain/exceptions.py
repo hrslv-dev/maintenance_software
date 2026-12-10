@@ -157,3 +157,81 @@ class DuplicateOperatorError(DomainError):
             f"Já existe o operador '{existing_name}' (id {existing_id}).",
             {"existing_id": existing_id, "existing_name": existing_name},
         )
+
+
+class InvalidCredentialsError(DomainError):
+    """E-mail ou senha incorretos. A mensagem não diz qual dos dois."""
+
+    code = "invalid_credentials"
+
+
+class UnauthenticatedError(DomainError):
+    """Sessão ausente, expirada, revogada ou de conta inativa."""
+
+    code = "unauthenticated"
+
+
+class InactiveUserError(DomainError):
+    """A conta está desativada e não pode entrar."""
+
+    code = "inactive_user"
+
+
+class PasswordChangeRequiredError(DomainError):
+    """A conta precisa trocar a senha temporária antes de usar esta rota."""
+
+    code = "password_change_required"
+
+
+class ForbiddenError(DomainError):
+    """A sessão é válida, mas o perfil não tem permissão para esta rota."""
+
+    code = "forbidden"
+
+
+class WeakPasswordError(DomainError):
+    """A nova senha não atende aos requisitos mínimos."""
+
+    code = "weak_password"
+
+
+class WrongCurrentPasswordError(DomainError):
+    """Ao trocar a senha, a senha atual informada não confere."""
+
+    code = "wrong_current_password"
+
+
+class SamePasswordError(DomainError):
+    """A nova senha é igual à atual ou à temporária."""
+
+    code = "same_password"
+
+
+class InvalidUserNameError(DomainError):
+    """O nome do usuário não atende às regras de cadastro."""
+
+    code = "invalid_user_name"
+
+
+class InvalidEmailError(DomainError):
+    """O e-mail informado não tem formato válido."""
+
+    code = "invalid_email"
+
+
+class DuplicateEmailError(DomainError):
+    """Já existe uma conta com este e-mail."""
+
+    code = "duplicate_email"
+
+
+class OwnerAlreadyExistsError(DomainError):
+    """Já existe um administrador principal; só pode haver um."""
+
+    code = "owner_already_exists"
+
+
+class ProtectedOwnerError(DomainError):
+    """A conta do administrador principal não pode ser desativada nem redefinida."""
+
+    code = "protected_owner"

@@ -30,7 +30,7 @@ from app.models import (
 DOCS = Path(__file__).parents[3] / "docs"
 TABLES = (
     "machines", "subsets", "operators", "technical_functions",
-    "technicians", "maintenance", "subsets_maintenance",
+    "technicians", "maintenance", "subsets_maintenance", "users", "sessions",
 )
 MISSING_ID = 999_999
 
@@ -223,5 +223,5 @@ def api(session, request_app):
     from app.main import app
 
     app.dependency_overrides[get_session] = lambda: session
-    yield lambda method, path, body=None: request_app(app, method, path, body)
+    yield lambda method, path, body=None, cookie=None: request_app(app, method, path, body, cookie)
     app.dependency_overrides.clear()
